@@ -54,6 +54,51 @@ summary{cursor:pointer;font-size:12.5px;font-weight:800;color:#DDD4FA;text-align
 .grid img{width:100%;aspect-ratio:1/1;background:#fff;border-radius:10px;padding:4px;image-rendering:pixelated;image-rendering:crisp-edges}
 .grid figcaption{font-size:9.5px;font-weight:800;color:var(--muted);line-height:1.3;word-break:keep-all}
 .note{font-size:11px;font-weight:700;color:#8f86b4;line-height:1.5;margin:0}
+/* 인쇄 버튼·인쇄 전용 카드 */
+.topbar{display:flex;justify-content:center;gap:8px;margin:2px 0 0}
+button.btn{cursor:pointer;font-family:inherit;-webkit-appearance:none;appearance:none}
+.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.btn.mini{height:28px;padding:0 8px;border-radius:9px;font-size:10px;gap:2px}
+.printArea{display:none}
+@media print{
+  @page{size:A4 portrait;margin:10mm}
+  html,body{background:#fff!important;color:#000!important}
+  body{display:block!important;min-height:0!important;padding:0!important;background:#fff!important}
+  main{display:none!important}
+  .printArea{display:block!important}
+  .printPage{break-after:page;page-break-after:always}
+  .printPage:last-child{break-after:auto;page-break-after:auto}
+  .printPage-grid{display:grid;grid-template-columns:1fr 1fr;gap:8mm}
+  .gridHead{grid-column:1/-1;font-size:11pt;font-weight:800;color:#000;text-align:left;border-bottom:1px solid #000;padding-bottom:2mm;margin-bottom:1mm}
+  .printCard{break-inside:avoid;page-break-inside:avoid;width:100%;margin:0 auto;padding:7mm 7mm 6mm;border:1.5px solid #000;border-radius:4mm;background:#fff;color:#000;text-align:center}
+  .pcTop{display:flex;justify-content:space-between;align-items:baseline;gap:4mm;font-size:10pt;font-weight:800;letter-spacing:.02em;border-bottom:1px solid #000;padding-bottom:2.5mm;margin-bottom:4mm;text-align:left}
+  .pcNo{font-size:9.5pt;font-weight:800;color:#000;letter-spacing:.02em}
+  .printPage-main .pcNo{font-size:10pt}
+  .pcQr{width:140mm;height:140mm;margin:0 auto 4mm;padding:3mm;background:#fff}
+  .pcQr img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:crisp-edges;image-rendering:pixelated}
+  .pcName{margin:0;font-size:20pt;font-weight:900;letter-spacing:-.01em;color:#000}
+  .pcName small{display:block;margin-top:1.2mm;font-size:11pt;font-weight:700}
+  .pcLink{margin:3.5mm 0 0;font-size:11.5pt;font-weight:800;font-family:ui-monospace,Consolas,monospace;color:#000;word-break:break-all}
+  .pcHow{margin:3mm auto 0;max-width:152mm;font-size:10pt;line-height:1.55;font-weight:600;color:#000;word-break:keep-all}
+  .printPage-grid .printCard{padding:5mm 5mm 4.5mm}
+  .printPage-grid .pcNo{text-align:center;font-size:8.5pt}
+  .printPage-grid .pcQr{width:70mm;height:70mm;margin-bottom:3mm;padding:2mm}
+  .printPage-grid .pcName{font-size:13pt}
+  .printPage-grid .pcNote{margin:1.2mm 0 0;font-size:8.5pt;font-weight:700;color:#000}
+  .printPage-grid .pcLink{margin-top:1.2mm;font-size:7.5pt;font-weight:700}
+  .printPage-grid .pcHow{display:none}
+  body.print-single .printPage{display:none!important;break-after:auto;page-break-after:auto}
+  body.print-single .printPage.is-target{display:block!important}
+  body.print-single .gridHead{display:none}
+  body.print-single .printCard{display:none!important}
+  body.print-single .printCard.is-target{display:block!important}
+  body.print-single .printPage-grid.is-target .pcNo{text-align:left;font-size:10pt}
+  body.print-single .printPage-grid.is-target .pcQr{width:140mm;height:140mm;margin-bottom:4mm;padding:3mm}
+  body.print-single .printPage-grid.is-target .pcName{font-size:20pt}
+  body.print-single .printPage-grid.is-target .pcNote{font-size:10.5pt}
+  body.print-single .printPage-grid.is-target .pcLink{font-size:11.5pt}
+  body.print-single .printPage-grid.is-target .pcHow{display:block}
+}
 @media (max-width:420px){
   h1{font-size:22px}
   .qrCard{width:min(88vw,360px);padding:10px}
@@ -64,6 +109,9 @@ summary{cursor:pointer;font-size:12.5px;font-weight:800;color:#DDD4FA;text-align
 <body>
 <main>
   <div class="brand"><i class="gem"></i>그림자 군단 <b>AR</b><span class="tag">QR TEST</span></div>
+  <div class="topbar">
+    <button type="button" class="btn" id="btnPrintAll" title="QR 카드 5종 전체를 A4로 인쇄합니다">🖨️ 인쇄하기</button>
+  </div>
   <h1>근위 기사 QR <span>#01</span></h1>
   <p class="sub">다른 폰에서 <a href="./">데모 페이지</a>를 열고 <b>📷 카메라 켜고 QR 스캔 시작</b>을 누른 뒤,
     이 화면의 QR을 카메라 프레임 안에 비춰 주세요. 인식되면 보라 번개와 함께 <b>근위 기사</b>가 시네마틱으로 소환됩니다.</p>
@@ -84,20 +132,97 @@ summary{cursor:pointer;font-size:12.5px;font-weight:800;color:#DDD4FA;text-align
   <div class="btns">
     <a class="btn" href="./">⚡ 데모 페이지 열기</a>
     <a class="btn ghost" href="./qr/qr_01_knight.png" download="qr_01_knight.png">⬇ QR 이미지 저장</a>
+    <button type="button" class="btn ghost" data-print-one="01">🖨️ 이 QR만 인쇄</button>
   </div>
 
   <details>
     <summary>▸ 다른 군단 QR #02~#05 (미탑재 경고 화면 테스트용)</summary>
     <div class="grid">
-      <figure><img src="./qr/qr_02_general.png" alt="QR #02 날렵한 그림자 군단장" loading="lazy"><figcaption>#02 날렵한 그림자 군단장</figcaption></figure>
-      <figure><img src="./qr/qr_03_tank.png" alt="QR #03 중장 방패 그림자 기사" loading="lazy"><figcaption>#03 중장 방패 그림자 기사</figcaption></figure>
-      <figure><img src="./qr/qr_04_mage.png" alt="QR #04 그림자 대주술사" loading="lazy"><figcaption>#04 그림자 대주술사</figcaption></figure>
-      <figure><img src="./qr/qr_05_beast.png" alt="QR #05 그림자 야수" loading="lazy"><figcaption>#05 그림자 야수</figcaption></figure>
+      <figure><img src="./qr/qr_02_general.png" alt="QR #02 날렵한 그림자 군단장" loading="lazy"><figcaption>#02 날렵한 그림자 군단장</figcaption><button type="button" class="btn ghost mini" data-print-one="02">🖨️ 인쇄</button></figure>
+      <figure><img src="./qr/qr_03_tank.png" alt="QR #03 중장 방패 그림자 기사" loading="lazy"><figcaption>#03 중장 방패 그림자 기사</figcaption><button type="button" class="btn ghost mini" data-print-one="03">🖨️ 인쇄</button></figure>
+      <figure><img src="./qr/qr_04_mage.png" alt="QR #04 그림자 대주술사" loading="lazy"><figcaption>#04 그림자 대주술사</figcaption><button type="button" class="btn ghost mini" data-print-one="04">🖨️ 인쇄</button></figure>
+      <figure><img src="./qr/qr_05_beast.png" alt="QR #05 그림자 야수" loading="lazy"><figcaption>#05 그림자 야수</figcaption><button type="button" class="btn ghost mini" data-print-one="05">🖨️ 인쇄</button></figure>
     </div>
     <p class="note" style="margin-top:8px;text-align:left">현재 데모에는 근위 기사(#01)만 탑재되어 있어, 이 QR들을 비추면 “근위 기사로 대체 소환할까요?” 안내가 뜹니다.</p>
   </details>
 
   <p class="note">이 페이지는 QR 이미지만 보여 주는 정적 페이지입니다 — 외부 요청·추적 없음.</p>
 </main>
+
+<section class="printArea" aria-hidden="true">
+  <div class="printPage printPage-main">
+    <article class="printCard" data-card="01">
+      <div class="pcTop"><span>그림자 군단 AR — QR 테스트 카드</span><span class="pcNo">QR #01</span></div>
+      <div class="pcQr"><img src="./qr/qr_01_knight.png" alt="근위 기사 QR #01 코드" width="630" height="630"></div>
+      <h2 class="pcName">근위 기사 <small>근위 그림자 기사 · SR 보스 · QR #01</small></h2>
+      <p class="pcLink">https://thesalt210813.github.io/shadow-legion-ar-demo/</p>
+      <p class="pcHow">폰에서 위 주소를 열고 <b>「📷 카메라 켜고 QR 스캔 시작」</b>을 누른 뒤, 이 QR 전체(흰 여백 포함)를 카메라 프레임 안에 20~30cm 거리로 비춰 주세요. 인식되면 <b>근위 기사</b>가 시네마틱으로 소환됩니다.</p>
+    </article>
+  </div>
+  <div class="printPage printPage-grid">
+    <div class="gridHead">QR #02~#05 — 추가 QR (미탑재 경고 화면 테스트용)</div>
+    <article class="printCard" data-card="02">
+      <div class="pcNo">QR #02</div>
+      <div class="pcQr"><img src="./qr/qr_02_general.png" alt="QR #02 날렵한 그림자 군단장 코드" width="630" height="630"></div>
+      <h2 class="pcName">날렵한 그림자 군단장</h2>
+      <p class="pcNote">미탑재 경고 화면 테스트용</p>
+      <p class="pcLink">thesalt210813.github.io/shadow-legion-ar-demo/</p>
+      <p class="pcHow">폰에서 <b>thesalt210813.github.io/shadow-legion-ar-demo/</b> 를 열고 「📷 카메라 켜고 QR 스캔 시작」을 누른 뒤 이 QR을 비춰 주세요. 현재 데모에는 근위 기사(#01)만 탑재되어 있어, 이 QR을 비추면 “근위 기사로 대체 소환할까요?” 안내가 뜹니다.</p>
+    </article>
+    <article class="printCard" data-card="03">
+      <div class="pcNo">QR #03</div>
+      <div class="pcQr"><img src="./qr/qr_03_tank.png" alt="QR #03 중장 방패 그림자 기사 코드" width="630" height="630"></div>
+      <h2 class="pcName">중장 방패 그림자 기사</h2>
+      <p class="pcNote">미탑재 경고 화면 테스트용</p>
+      <p class="pcLink">thesalt210813.github.io/shadow-legion-ar-demo/</p>
+      <p class="pcHow">폰에서 <b>thesalt210813.github.io/shadow-legion-ar-demo/</b> 를 열고 「📷 카메라 켜고 QR 스캔 시작」을 누른 뒤 이 QR을 비춰 주세요. 현재 데모에는 근위 기사(#01)만 탑재되어 있어, 이 QR을 비추면 “근위 기사로 대체 소환할까요?” 안내가 뜹니다.</p>
+    </article>
+    <article class="printCard" data-card="04">
+      <div class="pcNo">QR #04</div>
+      <div class="pcQr"><img src="./qr/qr_04_mage.png" alt="QR #04 그림자 대주술사 코드" width="630" height="630"></div>
+      <h2 class="pcName">그림자 대주술사</h2>
+      <p class="pcNote">미탑재 경고 화면 테스트용</p>
+      <p class="pcLink">thesalt210813.github.io/shadow-legion-ar-demo/</p>
+      <p class="pcHow">폰에서 <b>thesalt210813.github.io/shadow-legion-ar-demo/</b> 를 열고 「📷 카메라 켜고 QR 스캔 시작」을 누른 뒤 이 QR을 비춰 주세요. 현재 데모에는 근위 기사(#01)만 탑재되어 있어, 이 QR을 비추면 “근위 기사로 대체 소환할까요?” 안내가 뜹니다.</p>
+    </article>
+    <article class="printCard" data-card="05">
+      <div class="pcNo">QR #05</div>
+      <div class="pcQr"><img src="./qr/qr_05_beast.png" alt="QR #05 그림자 야수 코드" width="630" height="630"></div>
+      <h2 class="pcName">그림자 야수</h2>
+      <p class="pcNote">미탑재 경고 화면 테스트용</p>
+      <p class="pcLink">thesalt210813.github.io/shadow-legion-ar-demo/</p>
+      <p class="pcHow">폰에서 <b>thesalt210813.github.io/shadow-legion-ar-demo/</b> 를 열고 「📷 카메라 켜고 QR 스캔 시작」을 누른 뒤 이 QR을 비춰 주세요. 현재 데모에는 근위 기사(#01)만 탑재되어 있어, 이 QR을 비추면 “근위 기사로 대체 소환할까요?” 안내가 뜹니다.</p>
+    </article>
+  </div>
+</section>
+
+<script>
+(function(){
+  var body=document.body;
+  function clearSingle(){
+    body.classList.remove('print-single');
+    var els=document.querySelectorAll('.is-target');
+    for(var i=0;i<els.length;i++) els[i].classList.remove('is-target');
+  }
+  var all=document.getElementById('btnPrintAll');
+  if(all) all.addEventListener('click', function(){ clearSingle(); if(window.print) window.print(); });
+  var ones=document.querySelectorAll('[data-print-one]');
+  for(var i=0;i<ones.length;i++){
+    ones[i].addEventListener('click', function(){
+      var id=this.getAttribute('data-print-one');
+      var card=document.querySelector('.printCard[data-card="'+id+'"]');
+      if(!card) return;
+      clearSingle();
+      card.classList.add('is-target');
+      var page=card.parentNode;
+      while(page && page!==body && !(page.classList && page.classList.contains('printPage'))) page=page.parentNode;
+      if(page && page.classList) page.classList.add('is-target');
+      body.classList.add('print-single');
+      if(window.print) window.print();
+    });
+  }
+  window.addEventListener('afterprint', clearSingle);
+})();
+</script>
 </body>
 </html>
