@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#05030A">
 <link rel="icon" href="data:,">
-<meta name="description" content="근위 기사 시네마틱 웹 AR 테스트판 — 카메라/데모 룸 배경 위에 3컷 시네마틱 영상을 screen(홀로그램) 합성으로 띄우는 단독 실행 웹 AR">
+<meta name="description" content="근위 기사 시네마틱 웹 AR 테스트판 — 실제 스마트폰 카메라로 QR을 비추면 근위 기사가 시네마틱으로 소환되는 오프라인 웹 AR">
 <title>근위 기사 시네마틱 AR — 그림자 군단 AR</title>
 <style>
 :root{
@@ -222,6 +222,105 @@ button{font-family:inherit;cursor:pointer}
 #btnKneel.holding{transform:scale(.97)}
 #btnKneel.holding .holdFill{background:linear-gradient(90deg,#2EF2FF,#fff)}
 
+/* ===== QR 소환 게이트 (첫 진입 스캔 화면) ===== */
+#boltFlash{position:absolute;inset:0;z-index:17;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:
+    radial-gradient(52% 40% at 50% 44%,rgba(255,255,255,.98) 0%,rgba(220,196,255,.96) 13%,rgba(166,102,255,.82) 31%,rgba(112,50,232,.34) 52%,rgba(0,0,0,0) 74%),
+    linear-gradient(118deg,rgba(0,0,0,0) 44%,rgba(206,176,255,.6) 49%,rgba(0,0,0,0) 54%),
+    linear-gradient(64deg,rgba(0,0,0,0) 46%,rgba(46,242,255,.42) 50%,rgba(0,0,0,0) 55%)}
+#boltFlash.on{animation:qrBolt 1.1s ease-out both}
+@keyframes qrBolt{
+  0%{opacity:0;transform:scale(1.22)}
+  6%{opacity:1;transform:scale(1)}
+  18%{opacity:.16}
+  30%{opacity:1}
+  46%{opacity:.5}
+  62%{opacity:.92}
+  100%{opacity:0;transform:scale(1.04)}
+}
+.qrchip{color:#fff;border-color:rgba(46,242,255,.7);box-shadow:0 0 12px -3px rgba(46,242,255,.8)}
+#qrGate{position:absolute;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;gap:9px;
+  padding:calc(14px + env(safe-area-inset-top)) 18px calc(14px + env(safe-area-inset-bottom));
+  overflow-y:auto;text-align:center;
+  background:
+    radial-gradient(90% 46% at 50% 0%,rgba(112,58,220,.36),rgba(5,3,10,0) 70%),
+    radial-gradient(80% 40% at 50% 100%,rgba(46,242,255,.14),rgba(5,3,10,0) 70%),
+    linear-gradient(180deg,#07040f 0%,#05030a 55%,#04030a 100%)}
+#qrGate.show{display:flex}
+#qrGate > .qgTop{margin-top:auto}
+#qrGate > .qgTip{margin-bottom:auto}
+.qgTop{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}
+#brand2{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;letter-spacing:.02em;white-space:nowrap;text-shadow:0 1px 10px rgba(0,0,0,.8)}
+#brand2 .gem{width:10px;height:10px;transform:rotate(45deg);border-radius:2px;background:linear-gradient(135deg,var(--cyan),var(--purple));box-shadow:0 0 10px var(--purple)}
+#brand2 b{color:var(--cyan);font-weight:900}
+#brand2 .tag{font-size:8.5px;font-weight:900;letter-spacing:.1em;padding:2.5px 6px;border-radius:6px;color:#07040f;background:linear-gradient(135deg,#ff8ae4,var(--purple));box-shadow:0 0 10px rgba(255,138,228,.45)}
+.qgQrLink{font-size:10.5px;font-weight:800;color:#cfc6ee;text-decoration:none;padding:5px 9px;border-radius:99px;border:1px solid var(--glass-b);background:rgba(255,255,255,.05);white-space:nowrap}
+.qgHead h1{margin:3px 0 2px;font-size:21px;font-weight:900;letter-spacing:-.02em;
+  background:linear-gradient(90deg,#E9D9FF 0%,#B070FF 45%,#2EF2FF 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 14px rgba(139,61,255,.55))}
+.qgHead p{margin:0;font-size:12px;font-weight:700;color:var(--muted)}
+.qgHead p b{color:var(--cyan)}
+.qrStage{position:relative;display:flex;align-items:center;justify-content:center;padding:5px}
+.qrFrame{position:relative;width:min(72vw,296px);aspect-ratio:1/1;border-radius:22px;overflow:hidden;
+  background:radial-gradient(closest-side,rgba(88,42,180,.24),rgba(5,3,10,.72) 78%);
+  box-shadow:0 0 42px -10px rgba(139,61,255,.7),inset 0 0 30px rgba(46,242,255,.07);transition:box-shadow .25s}
+#qrView{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:22px;opacity:0;transition:opacity .3s;background:#000}
+.qrFrame[data-state="scan"] #qrView,.qrFrame[data-state="hit"] #qrView,.qrFrame[data-state="warn"] #qrView{opacity:1}
+.qrIdle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#9d93c4;font-size:11.5px;font-weight:700;line-height:1.5;padding:0 30px;transition:opacity .2s}
+.qrFrame[data-state="scan"] .qrIdle,.qrFrame[data-state="hit"] .qrIdle,.qrFrame[data-state="warn"] .qrIdle{opacity:0;visibility:hidden}
+.qrIdle .qrGlyph{font-size:42px;line-height:1;color:#c9a8ff;text-shadow:0 0 18px rgba(176,112,255,.95)}
+.qc{position:absolute;width:34px;height:34px;border:0 solid;filter:drop-shadow(0 0 6px rgba(46,242,255,.85));z-index:2;pointer-events:none}
+.qc.tl{left:8px;top:8px;border-left-width:4px;border-top-width:4px;border-color:var(--cyan);border-top-left-radius:12px}
+.qc.tr{right:8px;top:8px;border-right-width:4px;border-top-width:4px;border-color:var(--purple);border-top-right-radius:12px}
+.qc.bl{left:8px;bottom:8px;border-left-width:4px;border-bottom-width:4px;border-color:var(--purple);border-bottom-left-radius:12px}
+.qc.br{right:8px;bottom:8px;border-right-width:4px;border-bottom-width:4px;border-color:var(--cyan);border-bottom-right-radius:12px}
+.qrLaser{position:absolute;left:10px;right:10px;height:2px;top:12%;z-index:3;pointer-events:none;opacity:0;
+  background:linear-gradient(90deg,rgba(46,242,255,0),#7DF6FF 22%,#D9B8FF 50%,#7DF6FF 78%,rgba(46,242,255,0));
+  box-shadow:0 0 14px 2px rgba(125,180,255,.85)}
+.qrFrame[data-state="scan"] .qrLaser{opacity:1;animation:qrLaser 1.9s ease-in-out infinite alternate}
+@keyframes qrLaser{from{top:9%}to{top:88%}}
+.qrFrame[data-state="hit"]{box-shadow:0 0 60px -4px rgba(214,170,255,1),0 0 120px -10px rgba(139,61,255,.9),inset 0 0 40px rgba(255,255,255,.22)}
+#qrStatus{min-height:17px;font-size:11.5px;font-weight:800;color:#DDD4FA;padding:0 4px;line-height:1.35}
+#qrNotice{width:100%;max-width:340px;padding:8px 12px;border-radius:12px;font-size:11.5px;font-weight:700;line-height:1.4;
+  color:#FFE3D0;background:rgba(255,110,60,.14);border:1px solid rgba(255,140,80,.5);text-align:center}
+#qrWarn{width:100%;max-width:340px;display:flex;flex-direction:column;gap:9px;padding:12px 12px 11px;border-radius:16px;text-align:center;
+  background:linear-gradient(160deg,rgba(52,22,96,.92),rgba(14,8,30,.9));border:1px solid rgba(255,200,87,.55);
+  box-shadow:0 10px 30px rgba(0,0,0,.55),0 0 26px -8px rgba(255,200,87,.55)}
+#qrWarn p{margin:0;font-size:12.5px;font-weight:800;line-height:1.45;color:#FFF4DA;word-break:keep-all}
+#qrWarn .qrWarnSub{font-size:10.5px;font-weight:700;color:var(--muted)}
+.qgWarnBtns{display:flex;gap:7px}
+.qgWarnBtns .qrCta{flex:1.4;height:46px;font-size:13px;margin:0;animation:none}
+.qgWarnBtns .qrSkip{flex:1;height:46px}
+.qgActions{width:100%;max-width:340px;display:flex;flex-direction:column;gap:8px;margin-top:2px}
+.qrCta{position:relative;height:58px;border:0;border-radius:18px;color:#0A0616;font-size:15.5px;font-weight:900;letter-spacing:-.01em;
+  background:linear-gradient(120deg,#D6B4FF 0%,#9D6BFF 38%,#2EF2FF 100%);
+  box-shadow:0 0 26px -4px rgba(157,107,255,.95),0 0 46px -12px rgba(46,242,255,.85),inset 0 1px 0 rgba(255,255,255,.55);
+  animation:qrCtaPulse 2.2s ease-in-out infinite}
+.qrCta:active{transform:scale(.97)}
+.qrCta.scanning{background:linear-gradient(120deg,#3a2a66,#1d2640);color:#CFE9FF;box-shadow:0 0 18px -6px rgba(46,242,255,.7),inset 0 0 0 1px rgba(46,242,255,.55);animation:none}
+@keyframes qrCtaPulse{0%,100%{box-shadow:0 0 24px -4px rgba(157,107,255,.9),0 0 42px -14px rgba(46,242,255,.7),inset 0 1px 0 rgba(255,255,255,.55)}50%{box-shadow:0 0 36px -2px rgba(157,107,255,1),0 0 60px -10px rgba(46,242,255,.95),inset 0 1px 0 rgba(255,255,255,.55)}}
+.qgSub{display:flex;gap:8px}
+.qrSkip{flex:1;height:46px;border-radius:14px;font-size:13px;font-weight:800;color:#E9E3FF;border:1px solid rgba(255,255,255,.22);
+  background:rgba(20,12,40,.8);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.qrSkip:active{transform:scale(.97)}
+.qgTip{margin:2px 0 0;font-size:10.5px;font-weight:700;color:#8f86b4;line-height:1.45}
+.qgTip b{color:#C9B4FF}
+@media (orientation:landscape){
+  #qrGate{gap:6px;padding-top:8px;padding-bottom:8px}
+  .qgHead h1{font-size:16px}
+  .qgHead p{font-size:11px}
+  .qrFrame{width:min(34vh,230px)}
+  .qgTip{display:none}
+  .qrCta{height:46px;font-size:14px}
+  .qrSkip{height:40px}
+}
+@media (max-height:720px) and (orientation:portrait){
+  .qrFrame{width:min(58vw,236px)}
+  .qgHead h1{font-size:18px}
+  .qrCta{height:50px;font-size:14px}
+  .qrSkip{height:42px}
+}
+
 @media (min-width:520px){
   body{background:radial-gradient(60% 60% at 50% 30%,#12082a 0%,#030208 70%)}
   #app{box-shadow:0 0 0 1px rgba(255,255,255,.07),0 30px 90px rgba(0,0,0,.7)}
@@ -239,7 +338,7 @@ button{font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="app" data-blend="screen" data-bg="dark" data-cut="standby" data-playing="0">
+<div id="app" data-blend="screen" data-bg="dark" data-cut="standby" data-playing="0" data-qr="gate">
 
   <!-- 1) AR 배경: 카메라 또는 데모 룸(다크 / 내 방) -->
   <div id="bg" aria-hidden="true">
@@ -262,6 +361,7 @@ button{font-family:inherit;cursor:pointer}
 
   <!-- 5) 섬광 -->
   <div id="flash" aria-hidden="true"></div>
+  <div id="boltFlash" aria-hidden="true"></div>
 
   <!-- HUD 가독성용 그라데이션 -->
   <div id="topShade" aria-hidden="true"></div>
@@ -274,6 +374,7 @@ button{font-family:inherit;cursor:pointer}
       <span id="cutLabel" aria-live="polite">STANDBY</span>
     </div>
     <div id="toolRow" role="toolbar" aria-label="AR 도구">
+      <button id="btnQrRescan" class="chip qrchip" aria-label="QR 다시 스캔 화면 열기">▦ QR 다시 스캔</button>
       <button id="btnCam" class="chip" aria-label="카메라 켜기/끄기" aria-pressed="false">📷 카메라 ON</button>
       <button id="btnRoom" class="chip" aria-label="데모 배경 전환(다크 룸 / 내 방 데모)">🌙 다크 룸</button>
       <button id="btnBlend" class="chip" aria-label="합성 모드 전환(홀로그램 / 라이튼 / 원본)">🎭 홀로그램</button>
@@ -315,12 +416,54 @@ button{font-family:inherit;cursor:pointer}
       <span class="ico">💙</span><span class="txt"><b>굴복</b><small>「일어나라」 600ms 홀드</small></span>
     </button>
   </footer>
+
+  <!-- QR 소환 게이트 (첫 진입 화면) -->
+  <section id="qrGate" class="show" aria-label="QR 소환 스캔">
+    <div class="qgTop">
+      <div id="brand2"><i class="gem"></i>그림자 군단 <b>AR</b><span class="tag">QR SUMMON</span></div>
+      <a class="qgQrLink" href="./qr.html" aria-label="QR 테스트 페이지 열기">🖼 QR 테스트 페이지</a>
+    </div>
+    <div class="qgHead">
+      <h1>QR 소환진을 비춰 주세요</h1>
+      <p>근위 기사 QR <b>#01</b>을 비추면 시네마틱 소환!</p>
+    </div>
+    <div class="qrStage">
+      <div class="qrFrame" id="qrFrame" data-state="idle">
+        <canvas id="qrView" width="360" height="360" aria-hidden="true"></canvas>
+        <div class="qrIdle" id="qrIdle" aria-hidden="true">
+          <div class="qrGlyph">▦</div>
+          <span>카메라를 켜면<br>여기에 QR이 비칩니다</span>
+        </div>
+        <i class="qc tl"></i><i class="qc tr"></i><i class="qc bl"></i><i class="qc br"></i>
+        <div class="qrLaser" aria-hidden="true"></div>
+      </div>
+    </div>
+    <div id="qrStatus" role="status" aria-live="polite">📷 카메라를 켜고 QR을 비춰 주세요</div>
+    <div id="qrNotice" role="alert" hidden></div>
+    <div id="qrWarn" role="alertdialog" aria-live="assertive" hidden>
+      <p id="qrWarnText">⚠️ 현재 데모는 근위 기사(QR #01)만 탑재돼 있어요 — 근위 기사로 대체 소환할까요?</p>
+      <p class="qrWarnSub" id="qrWarnSub"></p>
+      <div class="qgWarnBtns">
+        <button id="btnQrAlt" class="qrCta" type="button">근위 기사로 소환</button>
+        <button id="btnQrWarnRetry" class="qrSkip" type="button">▦ 다시 스캔</button>
+      </div>
+    </div>
+    <div class="qgActions">
+      <button id="btnQrStart" class="qrCta" type="button">📷 카메라 켜고 QR 스캔 시작</button>
+      <div class="qgSub">
+        <button id="btnQrSkip" class="qrSkip" type="button">🧪 QR 없이 바로 소환</button>
+      </div>
+    </div>
+    <p class="qgTip">💡 다른 기기·PC에서 <b>qr.html</b>을 열어 그 화면의 QR을 비춰 보세요</p>
+  </section>
 </div>
 
 <script>
 window.__bootErrors = [];
 window.addEventListener('error', function (e) { window.__bootErrors.push(String(e.message || e.error || e)); }, true);
 </script>
+<!-- jsQR 로컬 번들 (외부 CDN 없음 · BarcodeDetector 미지원/실패 시 캔버스 폴백 디코더) -->
+<script src="./vendor/jsQR.min.js"></script>
 <script>
 (function () {
 'use strict';
@@ -403,11 +546,13 @@ const state = {
   soundOn: true, attackVoice: true, ended: false,
   hold: 0, cutStart: 0, endedAt: 0, cues: [],
   tune: { scale: 100, lift: 0, bright: 100, alpha: 100 },
-  subtitle: { show: false, text: '', kind: '' }
+  subtitle: { show: false, text: '', kind: '' },
+  qr: null
 };
 
 /* ---------- audio pool ---------- */
 const pool = {};
+/* (playClip에서 __keep=true로 표시된 클립은 프라임 해제 타이머가 멈추지 않음) */
 Object.keys(AUDIO).forEach(function (k) {
   try {
     const a = new Audio(AUDIO[k].src);
@@ -422,6 +567,7 @@ function clearTimers() { timers.forEach(clearTimeout); timers = []; }
 function stopAllAudio() {
   Object.keys(pool).forEach(function (k) {
     const a = pool[k]; if (!a) return;
+    a.__keep = false;
     try { a.pause(); a.currentTime = 0; } catch (e) {}
   });
 }
@@ -432,6 +578,7 @@ function playClip(key, cutName, dueMs) {
   state.cues.push(rec);
   if (!state.soundOn || !a) return false;
   try {
+    a.__keep = true;
     a.pause();
     a.currentTime = 0;
     a.volume = AUDIO[key].vol;
@@ -595,6 +742,13 @@ function stopCamera() {
   btnCam.textContent = '📷 카메라 ON';
   btnCam.classList.remove('on');
   btnCam.setAttribute('aria-pressed', 'false');
+  /* QR 스캔 중 카메라가 꺼지면 스캔도 멈추고 안내 갱신 */
+  if (qr.scanning) stopQrLoop();
+  if (qr.open) {
+    qrShowWarn(false); qrShowNotice('');
+    qrSyncBtn();
+    qrSetStatus('📷 카메라가 꺼졌어요 — 다시 켜고 QR을 비춰 주세요', 'idle');
+  }
 }
 
 function toggleCamera() {
@@ -637,6 +791,329 @@ function toggleCamera() {
       .then(function () { state.cameraStarting = false; resolve(state.cameraOn); });
   });
 }
+
+/* =====================================================================
+   QR 소환 스캐너 — BarcodeDetector(Android Chrome 등) 우선 + jsQR(로컬 번들) 폴백
+   - 모든 처리는 이 기기 안에서 (외부 요청 0). 카메라 스트림은 배경 #cam 재사용.
+   - 인식 페이로드는 qr_samples/qr_payloads.json 과 동일한 값
+     (knight: shadowar://spawn?v=1&m=knight&t=boss&s=7F3A2C&e=20271231&sig=8c0770a9bec7)
+   ===================================================================== */
+const KNIGHT_PAYLOAD = 'shadowar://spawn?v=1&m=knight&t=boss&s=7F3A2C&e=20271231&sig=8c0770a9bec7';
+const DEMO_HMAC_KEY = 'shadowar-demo-key-v1';
+const LEGION = {
+  knight:  { no: '01', ko: '근위 그림자 기사',     tier: 'boss'   },
+  general: { no: '02', ko: '날렵한 그림자 군단장', tier: 'elite'  },
+  tank:    { no: '03', ko: '중장 방패 그림자 기사', tier: 'boss'   },
+  mage:    { no: '04', ko: '그림자 대주술사',     tier: 'elite'  },
+  beast:   { no: '05', ko: '그림자 야수',         tier: 'normal' }
+};
+const QR_WARN_TEXT = '⚠️ 현재 데모는 근위 기사(QR #01)만 탑재돼 있어요 — 근위 기사로 대체 소환할까요?';
+const QR_UNKNOWN_TEXT = '이 QR은 그림자 군단 소환 QR이 아니에요 — 근위 기사 QR(#01)을 비춰 주세요.';
+
+const qrGate = $('#qrGate'), qrFrame = $('#qrFrame'), qrView = $('#qrView'), qrIdle = $('#qrIdle'),
+      qrStatus = $('#qrStatus'), qrNotice = $('#qrNotice'), qrWarn = $('#qrWarn'), qrWarnText = $('#qrWarnText'),
+      qrWarnSub = $('#qrWarnSub'), btnQrStart = $('#btnQrStart'), btnQrSkip = $('#btnQrSkip'),
+      btnQrAlt = $('#btnQrAlt'), btnQrWarnRetry = $('#btnQrWarnRetry'), btnQrRescan = $('#btnQrRescan'),
+      boltFlash = $('#boltFlash');
+const qrViewCtx = qrView.getContext('2d');
+const qrWork = document.createElement('canvas');
+const qrWorkCtx = qrWork.getContext('2d', { willReadFrequently: true });
+
+const qr = {
+  open: true, scanning: false, busy: false, timer: 0, frames: 0,
+  detector: null, detectorChecked: false, bdBroken: false, bdMisses: 0,
+  engine: '', lastRaw: '', lastHandled: '', lastHandledAt: 0, result: null, opens: 1, summons: 0
+};
+let actx = null;
+
+/* ---------- Web Audio 언락 (iOS/Android 자동재생 정책 대응) ---------- */
+function unlockAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) {
+      if (!actx) actx = new AC();
+      if (actx.state === 'suspended' && actx.resume) actx.resume();
+      const o = actx.createOscillator(), g = actx.createGain();
+      g.gain.value = 0.0001; o.frequency.value = 330;
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + 0.03);
+    }
+  } catch (e) {}
+  /* iOS Safari: 오디오 요소별로 사용자 제스처 안에서 한 번 재생해 두어야 이후play()가 허용됨 */
+  Object.keys(pool).forEach(function (k) {
+    const a = pool[k]; if (!a || a.__primed) return;
+    a.__primed = true;
+    try {
+      a.volume = 0;
+      const p = a.play();
+      const done = function () {
+        try { a.volume = AUDIO[k].vol; } catch (e) {}
+        if (a.__keep) return;
+        try { a.pause(); a.currentTime = 0; } catch (e) {}
+      };
+      if (p && p.then) p.then(done).catch(function () { try { a.volume = AUDIO[k].vol; } catch (e) {} });
+      else done();
+    } catch (e) { try { a.volume = AUDIO[k].vol; } catch (e2) {} }
+  });
+}
+
+/* ---------- 게이트 / 상태 UI ---------- */
+function qrSetStatus(msg, stateName) {
+  qrStatus.textContent = msg;
+  if (stateName) qrFrame.setAttribute('data-state', stateName);
+}
+function qrShowNotice(msg) {
+  qrNotice.textContent = msg || '';
+  qrNotice.hidden = !msg;
+}
+function qrShowWarn(show) {
+  qrWarn.hidden = !show;
+  if (show) qrWarnText.textContent = QR_WARN_TEXT;
+}
+function qrSyncBtn() {
+  btnQrStart.textContent = qr.scanning ? '⏹ QR 스캔 중지' : '📷 카메라 켜고 QR 스캔 시작';
+  btnQrStart.classList.toggle('scanning', qr.scanning);
+  qrIdle.hidden = qr.scanning;
+}
+function openQrGate() {
+  qr.open = true; qr.opens++;
+  qrGate.classList.add('show');
+  qrGate.setAttribute('aria-hidden', 'false');
+  app.setAttribute('data-qr', 'gate');
+  qrShowWarn(false); qrShowNotice('');
+  qr.lastHandled = ''; qr.lastHandledAt = 0;
+  if (camStream) startQrLoop();
+  else { qrSyncBtn(); qrSetStatus('📷 카메라를 켜고 QR을 비춰 주세요', 'idle'); }
+}
+function closeQrGate() {
+  qr.open = false;
+  qrGate.classList.remove('show');
+  qrGate.setAttribute('aria-hidden', 'true');
+  app.setAttribute('data-qr', 'closed');
+}
+function ensureCamera() {
+  if (camStream) return Promise.resolve(true);
+  return toggleCamera().then(function () { return !!camStream && !!state.cameraOn; });
+}
+function qrDrawPreview() {
+  const vw = camEl.videoWidth, vh = camEl.videoHeight;
+  if (!vw || !vh) return;
+  const s = Math.min(vw, vh), sx = (vw - s) / 2, sy = (vh - s) / 2;
+  try { qrViewCtx.drawImage(camEl, sx, sy, s, s, 0, 0, qrView.width, qrView.height); } catch (e) {}
+}
+
+/* ---------- 스캔 루프 ---------- */
+function qrPrepareDetector() {
+  if (qr.detectorChecked) return;
+  qr.detectorChecked = true;
+  try {
+    const BD = window.BarcodeDetector;
+    if (typeof BD !== 'function') return;
+    const supported = (typeof BD.getSupportedFormats === 'function') ? BD.getSupportedFormats() : Promise.resolve(['qr_code']);
+    supported.then(function (fmts) {
+      if (fmts && fmts.indexOf('qr_code') >= 0) qr.detector = new BD({ formats: ['qr_code'] });
+    }).catch(function () { qr.detector = null; });
+  } catch (e) { qr.detector = null; }
+}
+function startQrLoop() {
+  qrPrepareDetector();
+  if (qr.timer) { clearTimeout(qr.timer); qr.timer = 0; }
+  qr.scanning = true; qr.busy = false; qr.bdMisses = 0;
+  qr.lastHandled = ''; qr.lastHandledAt = 0;
+  qrShowWarn(false); qrShowNotice('');
+  qrSyncBtn();
+  qrSetStatus('🔍 QR을 찾는 중… 프레임 안에 QR을 비춰 주세요', 'scan');
+  qrTick();
+}
+function stopQrLoop(msg) {
+  qr.scanning = false;
+  if (qr.timer) { clearTimeout(qr.timer); qr.timer = 0; }
+  qrSyncBtn();
+  if (msg) qrSetStatus(msg, 'idle');
+}
+function qrTick() {
+  if (!qr.scanning) return;
+  qr.timer = setTimeout(qrTick, 150);
+  if (qr.busy || !camStream || camEl.readyState < 2 || !camEl.videoWidth) return;
+  qr.busy = true;
+  Promise.resolve().then(qrScanOnce).catch(function () {}).then(function () { qr.busy = false; });
+}
+async function qrScanOnce() {
+  qrPrepareDetector();
+  if (!qr.scanning) return;
+  /* 1) 네이티브 BarcodeDetector 우선 (Android Chrome 고속) */
+  if (qr.detector && !qr.bdBroken) {
+    try {
+      const codes = await qr.detector.detect(camEl);
+      if (codes && codes.length) {
+        const raw = String(codes[0].rawValue || '').trim();
+        if (raw) { qr.bdMisses = 0; qrDrawPreview(); await handleQrText(raw, 'barcode-detector'); return; }
+      }
+      qr.bdMisses++;
+      if (qr.bdMisses < 2) { qrDrawPreview(); return; }   /* 2프레임 연속 미검출 → jsQR도 시도 */
+    } catch (e) { qr.bdBroken = true; }                    /* 실패 시 jsQR 폴백 고정 */
+  }
+  /* 2) jsQR 캔버스 프레임 디코드 (iOS Safari 등 폴백) */
+  qrDrawPreview();
+  if (typeof window.jsQR !== 'function') {
+    qrSetStatus('⚠ QR 인식 엔진(jsQR)을 불러오지 못했어요 — 🧪 QR 없이 바로 소환을 눌러 주세요', 'warn');
+    return;
+  }
+  const vw = camEl.videoWidth, vh = camEl.videoHeight;
+  const sc = Math.min(1, 800 / vw);
+  const w = Math.max(1, Math.round(vw * sc)), h = Math.max(1, Math.round(vh * sc));
+  if (qrWork.width !== w) qrWork.width = w;
+  if (qrWork.height !== h) qrWork.height = h;
+  try { qrWorkCtx.drawImage(camEl, 0, 0, w, h); } catch (e) { return; }
+  let img;
+  try { img = qrWorkCtx.getImageData(0, 0, w, h); } catch (e) { return; }
+  qr.frames++;
+  const inv = (qr.frames % 5 === 4) ? 'attemptBoth' : 'dontInvert';
+  let res = null;
+  try { res = window.jsQR(img.data, w, h, { inversionAttempts: inv }); } catch (e) { res = null; }
+  if (res && res.data) await handleQrText(String(res.data).trim(), 'jsQR');
+}
+
+/* ---------- 페이로드 판별 (qr_payloads.json 규격) ---------- */
+function qrParseQuery(q) {
+  const out = {};
+  q.split('&').forEach(function (kv) {
+    const i = kv.indexOf('=');
+    if (i < 0) return;
+    try { out[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); }
+    catch (e) { out[kv.slice(0, i)] = kv.slice(i + 1); }
+  });
+  return out;
+}
+function qrHmacHex(msg) {
+  try {
+    if (!window.crypto || !window.crypto.subtle) return Promise.resolve(null);
+    const enc = new TextEncoder();
+    return window.crypto.subtle.importKey('raw', enc.encode(DEMO_HMAC_KEY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+      .then(function (key) { return window.crypto.subtle.sign('HMAC', key, enc.encode(msg)); })
+      .then(function (buf) {
+        return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 12);
+      })
+      .catch(function () { return null; });
+  } catch (e) { return Promise.resolve(null); }
+}
+async function parseShadowQr(raw) {
+  const text = String(raw || '').trim();
+  let q = null;
+  if (text.indexOf('shadowar://spawn?') === 0) q = text.slice(17);
+  else if (/^https?:\/\//i.test(text) && text.indexOf('?') >= 0) q = text.slice(text.indexOf('?') + 1);
+  if (!q) return { kind: 'other' };
+  const p = qrParseQuery(q);
+  const info = LEGION[p.m];
+  if (p.v !== '1' || !info) return { kind: 'other' };
+  if (p.t && p.t !== info.tier) return { kind: 'invalid', msg: '티어 정보가 일치하지 않는 QR이에요' };
+  if (p.e) {
+    const d = new Date();
+    const ymd = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    if (Number(p.e) < ymd) return { kind: 'invalid', msg: '유효기간이 지난 QR이에요' };
+  }
+  if (p.sig) {
+    const expect = await qrHmacHex('v1|' + p.m + '|' + (p.t || info.tier) + '|' + (p.s || '') + '|' + (p.e || ''));
+    if (expect && expect !== p.sig) return { kind: 'invalid', msg: '서명이 맞지 않는 QR이에요 (위조·변조 의심)' };
+  }
+  if (p.m === 'knight' || text === KNIGHT_PAYLOAD) return { kind: 'knight', m: 'knight', ko: info.ko, no: info.no, exact: text === KNIGHT_PAYLOAD };
+  return { kind: 'legion', m: p.m, ko: info.ko, no: info.no };
+}
+async function handleQrText(raw, engine) {
+  const now = performance.now();
+  if (engine) qr.engine = engine;
+  if (raw === qr.lastHandled && now - qr.lastHandledAt < 2500) return;
+  qr.lastHandled = raw; qr.lastHandledAt = now;
+  qr.lastRaw = raw;
+  const parsed = await parseShadowQr(raw);
+  if (parsed.kind === 'knight') {
+    qr.result = { kind: 'knight', ok: true, raw: raw, engine: engine, at: Math.round(now), m: 'knight', ko: parsed.ko, no: parsed.no };
+    qrSetStatus('⚡ 근위 기사 QR 인식!', 'hit');
+    qrShowNotice(''); qrShowWarn(false);
+    summonKnightFromQr('qr', engine);
+  } else if (parsed.kind === 'legion') {
+    qr.result = { kind: 'legion', ok: false, raw: raw, engine: engine, at: Math.round(now), m: parsed.m, ko: parsed.ko, no: parsed.no };
+    stopQrLoop();
+    qrWarnText.textContent = QR_WARN_TEXT;
+    qrWarnSub.textContent = '인식된 QR: ' + parsed.ko + ' (QR #' + parsed.no + ')';
+    qrShowNotice(''); qrShowWarn(true);
+    qrSetStatus('⚠ ' + parsed.ko + ' (QR #' + parsed.no + ') 인식', 'warn');
+  } else if (parsed.kind === 'invalid') {
+    qr.result = { kind: 'invalid', ok: false, raw: raw, engine: engine, at: Math.round(now), msg: parsed.msg };
+    qrShowNotice('⚠ ' + parsed.msg);
+    qrSetStatus('⚠ ' + parsed.msg, 'scan');
+  } else {
+    qr.result = { kind: 'other', ok: false, raw: raw, engine: engine, at: Math.round(now) };
+    qrShowNotice(QR_UNKNOWN_TEXT);
+    qrSetStatus('🔍 QR을 찾는 중… (그림자 군단 QR이 아닌 코드가 감지됨)', 'scan');
+  }
+}
+
+/* ---------- 근위 기사 소환 (QR 인식 / 대체 소환 공통) ---------- */
+function summonKnightFromQr(source, engine) {
+  stopQrLoop();
+  closeQrGate();
+  qr.summons++;
+  /* playCut('intro') → 천둥·어둠 바람 SFX(0ms) + knight_intro.mp4 + (+0.35s) 보이스 & 자막 */
+  playCut('intro');
+  /* 강력한 보라 번개 플래시 (2단 섬광) */
+  boltFlash.classList.remove('on');
+  void boltFlash.offsetWidth;
+  boltFlash.classList.add('on');
+  timers.push(setTimeout(function () { boltFlash.classList.remove('on'); }, 1180));
+  /* 화면 진동 + 기기 진동 */
+  app.classList.remove('shake');
+  void app.offsetWidth;
+  app.classList.add('shake');
+  timers.push(setTimeout(function () { app.classList.remove('shake'); }, 640));
+  let vibrated = false;
+  try { if (navigator.vibrate) vibrated = navigator.vibrate([90, 40, 200, 40, 420]); } catch (e) {}
+  toast(source === 'alt' ? '⚡ 근위 기사로 대체 소환!' : '⚡ QR 인식 — 근위 기사 소환!', 2300);
+  state.qr = { source: source || 'qr', engine: engine || '', at: Math.round(performance.now()), vibrated: !!vibrated, payload: KNIGHT_PAYLOAD };
+  try {
+    window.dispatchEvent(new CustomEvent('shadowar:qr-summon', { detail: { source: source || 'qr', engine: engine || '', payload: KNIGHT_PAYLOAD } }));
+  } catch (e) {}
+}
+
+/* ---------- QR 게이트 이벤트 ---------- */
+btnQrStart.addEventListener('click', function () {
+  unlockAudio();
+  if (qr.scanning) { stopQrLoop('⏸ 스캔을 멈췄어요 — 다시 눌러 스캔을 시작하세요'); qrShowNotice(''); return; }
+  qrShowWarn(false); qrShowNotice('');
+  qrSetStatus('📷 카메라를 여는 중…', 'scan');
+  btnQrStart.disabled = true;
+  ensureCamera().then(function (ok) {
+    btnQrStart.disabled = false;
+    if (!ok || !camStream) {
+      qrFrame.setAttribute('data-state', 'idle');
+      qrSyncBtn();
+      qrSetStatus('⚠ 카메라를 열 수 없어요 — 권한을 허용하시거나 🧪 QR 없이 바로 소환을 눌러 주세요', 'warn');
+      qrShowNotice('카메라 권한이 거부되었거나 카메라가 없어요. 데모 룸 배경으로도 시네마틱 소환을 체험할 수 있어요.');
+      return;
+    }
+    startQrLoop();
+  });
+});
+btnQrSkip.addEventListener('click', function () {
+  unlockAudio();
+  closeQrGate();
+  playCut('intro');
+  toast('🧪 QR 없이 바로 소환 — 근위 기사 등장', 2300);
+});
+btnQrAlt.addEventListener('click', function () {
+  unlockAudio();
+  summonKnightFromQr('alt', qr.engine);
+});
+btnQrWarnRetry.addEventListener('click', function () {
+  unlockAudio();
+  qrShowWarn(false); qrShowNotice('');
+  qr.lastHandled = ''; qr.lastHandledAt = 0;
+  if (camStream) startQrLoop(); else openQrGate();
+});
+btnQrRescan.addEventListener('click', function () {
+  unlockAudio();
+  openQrGate();
+});
 
 /* ---------- 사운드 ---------- */
 function toggleSound() {
@@ -764,6 +1241,7 @@ window.addEventListener('keydown', function (e) {
   else if (k === 'b') cycleBlend();
   else if (k === 'r') cycleRoom();
   else if (k === 'm') toggleSound();
+  else if (k === 'q') { if (qr.open) closeQrGate(); else openQrGate(); }
 });
 
 /* ---------- init ---------- */
@@ -810,7 +1288,17 @@ function snapshot() {
     toast: toastEl.classList.contains('on') ? toastEl.textContent : '',
     cutLabel: cutLabel.textContent,
     hintOff: hintEl.classList.contains('off'),
-    shake: app.classList.contains('shake')
+    shake: app.classList.contains('shake'),
+    qr: {
+      open: qr.open, scanning: qr.scanning, engine: qr.engine, detector: !!qr.detector, bdBroken: qr.bdBroken,
+      result: qr.result, frames: qr.frames, summons: qr.summons,
+      gateVisible: qrGate.classList.contains('show'),
+      warn: !qrWarn.hidden, warnText: qrWarn.hidden ? '' : qrWarnText.textContent, warnSub: qrWarn.hidden ? '' : qrWarnSub.textContent,
+      notice: qrNotice.hidden ? '' : qrNotice.textContent,
+      status: qrStatus.textContent, lastRaw: qr.lastRaw,
+      boltOn: boltFlash.classList.contains('on'),
+      summon: state.qr, opens: qr.opens
+    }
   };
 }
 
@@ -826,6 +1314,7 @@ window.__cine = {
   setAttackVoice: setAttackVoice,
   resetTune: resetTune,
   hold: { begin: holdBegin, end: holdEnd, ms: HOLD_MS },
+  qrGate: { open: openQrGate, close: closeQrGate, start: startQrLoop, stop: stopQrLoop, scanOnce: qrScanOnce, parse: parseShadowQr },
   poolKeys: Object.keys(pool),
   audio: function () {
     const o = {};
