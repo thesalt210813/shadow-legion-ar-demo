@@ -64,6 +64,10 @@ button{font-family:inherit;cursor:pointer}
 #app[data-bg="bright"] #holoShade{opacity:.9}
 #app[data-bg="camera"] #holoShade{opacity:.42}
 #app[data-blend="normal"] #holoShade{opacity:0}
+/* 불투명 AR(누끼)에서는 캐릭터가 스스로 불투명하므로 뒤 그림자 판을 최소화 */
+#app[data-blend="opaque"][data-bg="dark"] #holoShade{opacity:.22}
+#app[data-blend="opaque"][data-bg="bright"] #holoShade{opacity:.4}
+#app[data-blend="opaque"][data-bg="camera"] #holoShade{opacity:.18}
 
 /* ===== 3) ground light pool under the knight's feet ===== */
 #groundGlow{position:absolute;left:50%;z-index:2;pointer-events:none;mix-blend-mode:screen;border-radius:50%;
@@ -75,27 +79,27 @@ button{font-family:inherit;cursor:pointer}
 #app[data-blend="normal"] #groundGlow{animation:none;opacity:0}
 @keyframes groundPulse{0%,100%{opacity:.55;transform:translateX(-50%) scale(.96)}50%{opacity:.85;transform:translateX(-50%) scale(1.04)}}
 
-/* ===== 4) cinematic video cuts (screen / lighten / normal blend + feathered mask) ===== */
+/* ===== 4) cinematic video cuts — 알파(누끼) 영상 레이어 =====
+   영상 자체가 RGBA(배경 alpha=0 · 캐릭터 본체 alpha=255)로 인코딩되어 있어 페더 마스크 없이도
+   가장자리가 깨끗하게 떨어집니다.
+   - 기본: 💎 불투명 AR(누끼) — mix-blend 없이 알파 그대로 합성
+   - 보조: 🎭 홀로그램(screen) / ✨ 라이튼(lighten) / 🎞 원본(normal) */
 .cine{
   position:absolute;left:50%;bottom:var(--stageBottom);width:var(--stageW);aspect-ratio:9/16;height:auto;z-index:3;
   pointer-events:none;opacity:0;
   transform:translateX(-50%) translateY(calc(var(--lift) * -1px)) scale(var(--scale));transform-origin:50% 90%;
   background:transparent;
-  -webkit-mask-image:
-    radial-gradient(ellipse 64% 68% at 50% 50%,#000 46%,rgba(0,0,0,.6) 74%,rgba(0,0,0,0) 100%),
-    linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 6%,#000 77%,rgba(0,0,0,0) 98%),
-    linear-gradient(to right,rgba(0,0,0,0) 0%,#000 9%,#000 91%,rgba(0,0,0,0) 100%);
-  mask-image:
-    radial-gradient(ellipse 64% 68% at 50% 50%,#000 46%,rgba(0,0,0,.6) 74%,rgba(0,0,0,0) 100%),
-    linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 6%,#000 77%,rgba(0,0,0,0) 98%),
-    linear-gradient(to right,rgba(0,0,0,0) 0%,#000 9%,#000 91%,rgba(0,0,0,0) 100%);
-  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
-  -webkit-mask-composite:source-in;mask-composite:intersect;
+  -webkit-mask-image:none;mask-image:none;
   transition:opacity .28s ease;
   will-change:opacity,transform,filter;
 }
 .cine.on{opacity:var(--alpha)}
-/* 홀로그램(screen): 어두운 배경을 날리고 빛·캐릭터·바닥 일부만 남김 */
+/* 불투명 AR(누끼): 알파 채널 그대로 — 뒷배경만 사라지고 갑옷·검·투구는 100% 불투명 */
+#app[data-blend="opaque"] .cine{
+  mix-blend-mode:normal;
+  filter:brightness(var(--bright)) contrast(1.03) saturate(1.05);
+}
+/* 홀로그램(screen): 어두운 부분을 날리고 빛·이펙트만 남김 (보조 옵션) */
 #app[data-blend="screen"] .cine{
   mix-blend-mode:screen;
   filter:brightness(calc(var(--bright) * 1.05)) contrast(1.07) saturate(1.16);
@@ -110,6 +114,10 @@ button{font-family:inherit;cursor:pointer}
   mix-blend-mode:normal;
   filter:brightness(var(--bright)) contrast(1.02) saturate(1.02);
 }
+/* iOS Safari 등 VP9 알파 미지원 브라우저: Packed 알파 MP4(상단 RGB + 하단 그레이스케일 알파)를 WebGL 캔버스로 합성 */
+.cine-a{display:none}
+#app[data-alpha="packed"] .cine-a{display:block}
+#app[data-alpha="packed"] video.cine{opacity:0 !important}
 .cine.on.ended{animation:cineBreath 4.4s ease-in-out infinite}
 @keyframes cineBreath{
   0%,100%{transform:translateX(-50%) translateY(calc(var(--lift) * -1px)) scale(var(--scale))}
@@ -338,7 +346,7 @@ button{font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="app" data-blend="screen" data-bg="dark" data-cut="standby" data-playing="0" data-qr="gate">
+<div id="app" data-blend="opaque" data-alpha="webm" data-bg="dark" data-cut="standby" data-playing="0" data-qr="gate">
 
   <!-- 1) AR 배경: 카메라 또는 데모 룸(다크 / 내 방) -->
   <div id="bg" aria-hidden="true">
@@ -354,10 +362,13 @@ button{font-family:inherit;cursor:pointer}
   <!-- 3) 바닥 발광 -->
   <div id="groundGlow" aria-hidden="true"></div>
 
-  <!-- 4) 시네마틱 3컷 영상 (투명 합성 레이어) -->
-  <video class="cine" id="v-intro"  data-cut="intro"  src="./videos/knight_intro.mp4"  playsinline muted preload="auto" aria-hidden="true"></video>
-  <video class="cine" id="v-attack" data-cut="attack" src="./videos/knight_attack.mp4" playsinline muted preload="auto" aria-hidden="true"></video>
-  <video class="cine" id="v-kneel"  data-cut="kneel"  src="./videos/knight_kneel.mp4"  playsinline muted preload="auto" aria-hidden="true"></video>
+  <!-- 4) 시네마틱 3컷 알파(누끼) 영상 — VP9 알파 WebM / Safari용 Packed 알파 MP4 WebGL 캔버스 -->
+  <video class="cine" id="v-intro"  data-cut="intro"  data-webm="./videos/knight_intro.webm"  data-packed="./videos/knight_intro_packed.mp4"  playsinline muted preload="auto" aria-hidden="true"></video>
+  <video class="cine" id="v-attack" data-cut="attack" data-webm="./videos/knight_attack.webm" data-packed="./videos/knight_attack_packed.mp4" playsinline muted preload="auto" aria-hidden="true"></video>
+  <video class="cine" id="v-kneel"  data-cut="kneel"  data-webm="./videos/knight_kneel.webm"  data-packed="./videos/knight_kneel_packed.mp4"  playsinline muted preload="auto" aria-hidden="true"></video>
+  <canvas class="cine cine-a" data-cut="intro"  width="720" height="1280" aria-hidden="true"></canvas>
+  <canvas class="cine cine-a" data-cut="attack" width="720" height="1280" aria-hidden="true"></canvas>
+  <canvas class="cine cine-a" data-cut="kneel"  width="720" height="1280" aria-hidden="true"></canvas>
 
   <!-- 5) 섬광 -->
   <div id="flash" aria-hidden="true"></div>
@@ -377,7 +388,7 @@ button{font-family:inherit;cursor:pointer}
       <button id="btnQrRescan" class="chip qrchip" aria-label="QR 다시 스캔 화면 열기">▦ QR 다시 스캔</button>
       <button id="btnCam" class="chip" aria-label="카메라 켜기/끄기" aria-pressed="false">📷 카메라 ON</button>
       <button id="btnRoom" class="chip" aria-label="데모 배경 전환(다크 룸 / 내 방 데모)">🌙 다크 룸</button>
-      <button id="btnBlend" class="chip" aria-label="합성 모드 전환(홀로그램 / 라이튼 / 원본)">🎭 홀로그램</button>
+      <button id="btnBlend" class="chip" aria-label="합성 모드 전환(불투명 AR / 홀로그램 / 라이튼 / 원본)" title="합성 모드: 불투명 AR(누끼)">💎 불투명 AR</button>
       <button id="btnSound" class="chip on" aria-label="사운드 켜기/끄기" aria-pressed="true">🔊 사운드</button>
       <button id="btnTune" class="chip" aria-label="크기·위치·밝기 조절 패널" aria-expanded="false">🎚</button>
     </div>
@@ -469,9 +480,11 @@ window.addEventListener('error', function (e) { window.__bootErrors.push(String(
 'use strict';
 
 /* =====================================================================
-   그림자 군단 AR — 근위 기사 시네마틱 웹 AR 테스트판 (v1.0)
-   - 3컷 시네마틱 영상(knight_intro / knight_attack / knight_kneel)을
-     카메라 또는 데모 룸 배경 위에 mix-blend-mode(screen/lighten) + mask 페더로 합성
+   그림자 군단 AR — 근위 기사 시네마틱 웹 AR 테스트판 (v1.1)
+   - 3컷 시네마틱을 알파(누끼) 영상으로 합성: 기본 💎 불투명 AR(누끼)
+     · Chrome/Android/Firefox: VP9 알파 WebM (yuva420p) 네이티브 알파
+     · iOS Safari: Packed 알파 MP4(상단 RGB + 하단 그레이스케일 알파) → WebGL 캔버스 합성
+     · 보조 모드: 🎭 홀로그램(screen) / ✨ 라이튼(lighten) / 🎞 원본(normal)
    - 보이스 MP3 + SFX WAV 를 컷 전환과 밀리초 단위로 동기화 (+0.35s / +0.45s)
    - 외부 CDN/네트워크 요청 0 (모든 자산 로컬 상대경로)
    ===================================================================== */
@@ -481,11 +494,33 @@ const app = $('#app');
 const HOLD_MS = 600;
 
 const BLENDS = {
+  opaque:  { label: '💎 불투명 AR', name: '불투명 AR(누끼)' },
   screen:  { label: '🎭 홀로그램', name: '홀로그램(screen)' },
   lighten: { label: '✨ 라이튼',   name: '라이튼(lighten)' },
   normal:  { label: '🎞 원본',     name: '원본(normal)' }
 };
-const BLEND_ORDER = ['screen', 'lighten', 'normal'];
+const BLEND_ORDER = ['opaque', 'screen', 'lighten', 'normal'];
+
+/* ---------- 알파 영상 백엔드 자동 감지 ----------
+   - iPhone/iPad 및 Safari: VP9 알파 WebM을 못 읽으므로 Packed 알파 MP4 + WebGL 캔버스
+   - 그 외(Android Chrome·데스크톱 Chrome/Edge/Firefox): VP9 알파 WebM 네이티브 재생
+   - 테스트용 강제 지정: ?alpha=packed 또는 ?alpha=webm */
+function detectAlphaBackend() {
+  try {
+    const forced = new URLSearchParams(location.search || '').get('alpha');
+    if (forced === 'packed' || forced === 'webm') return forced;
+  } catch (e) {}
+  const ua = navigator.userAgent || '';
+  const isIOS = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/i.test(ua);
+  if (isIOS || isSafari) return 'packed';
+  try {
+    const probe = document.createElement('video');
+    if (probe.canPlayType && probe.canPlayType('video/webm; codecs="vp9"')) return 'webm';
+  } catch (e) {}
+  return 'packed';
+}
+const ALPHA_BACKEND = detectAlphaBackend();
 
 const ROOMS = {
   dark:   { label: '🌙 다크 룸',   name: '다크 룸' },
@@ -538,11 +573,96 @@ const sScale = $('#sScale'), sLift = $('#sLift'), sBright = $('#sBright'), sAlph
 const oScale = $('#oScale'), oLift = $('#oLift'), oBright = $('#oBright'), oAlpha = $('#oAlpha');
 
 const VIDEOS = {};
-Array.prototype.forEach.call(document.querySelectorAll('.cine'), function (v) { VIDEOS[v.id] = v; });
+Array.prototype.forEach.call(document.querySelectorAll('video.cine'), function (v) { VIDEOS[v.id] = v; });
+const ALPHA_CANVAS = {};
+Array.prototype.forEach.call(document.querySelectorAll('canvas.cine-a'), function (c) { ALPHA_CANVAS[c.getAttribute('data-cut')] = c; });
+
+/* ---------- Packed 알파 합성기 (iOS Safari: 상단 RGB + 하단 그레이스케일 알파 → WebGL RGBA) ---------- */
+const PACKED = {};
+function initPackedRenderer(cutName) {
+  if (PACKED[cutName]) return PACKED[cutName];
+  const canvas = ALPHA_CANVAS[cutName];
+  const video = CUTS[cutName] ? VIDEOS[CUTS[cutName].video] : null;
+  const rec = { ok: false, gl: null, canvas: canvas, video: video, tex: null, lastKey: '', drawn: 0 };
+  PACKED[cutName] = rec;
+  if (!canvas || !video) return rec;
+  let gl = null;
+  try {
+    gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false }) || canvas.getContext('experimental-webgl');
+  } catch (e) { gl = null; }
+  if (!gl) return rec;
+  try {
+    const VS = 'attribute vec2 p; varying vec2 v; void main(){ v = vec2(p.x*0.5+0.5, p.y*0.5+0.5); gl_Position = vec4(p,0.0,1.0); }';
+    const FS = 'precision mediump float; varying vec2 v; uniform sampler2D t; void main(){ vec3 c = texture2D(t, vec2(v.x, 0.5 + v.y*0.5)).rgb; float a = texture2D(t, vec2(v.x, v.y*0.5)).r; gl_FragColor = vec4(c * a, a); }';
+    function mkShader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, mkShader(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, mkShader(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return rec;
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    rec.gl = gl; rec.tex = tex; rec.ok = true;
+  } catch (e) { rec.ok = false; }
+  return rec;
+}
+function drawPacked(cutName) {
+  const rec = PACKED[cutName]; if (!rec || !rec.ok) return;
+  const v = rec.video;
+  if (!v || v.readyState < 2 || !v.videoWidth) return;
+  if (v.paused) {
+    const key = 'p' + v.currentTime.toFixed(3);
+    if (rec.lastKey === key) return;
+    rec.lastKey = key;
+  } else {
+    rec.lastKey = '';
+  }
+  try {
+    const gl = rec.gl;
+    gl.bindTexture(gl.TEXTURE_2D, rec.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    rec.drawn++;
+    rec.fail = 0;
+  } catch (e) { rec.fail = (rec.fail || 0) + 1; }
+}
+function packedLoop() {
+  requestAnimationFrame(packedLoop);
+  if (ALPHA_BACKEND !== 'packed') return;
+  Object.keys(CUTS).forEach(function (name) {
+    const c = ALPHA_CANVAS[name], v = VIDEOS[CUTS[name].video];
+    if (!c || !v || !c.classList.contains('on')) return;
+    let rec = PACKED[name];
+    if (!rec) rec = initPackedRenderer(name);
+    drawPacked(name);
+  });
+}
+/* 비디오 상태 클래스(.on/.ended)를 같은 컷의 캔버스에도 미러링 */
+function mirrorCine(v) {
+  const c = v ? ALPHA_CANVAS[v.getAttribute('data-cut')] : null;
+  if (!c) return;
+  c.classList.toggle('on', v.classList.contains('on'));
+  c.classList.toggle('ended', v.classList.contains('ended'));
+}
 
 /* ---------- state ---------- */
 const state = {
-  cut: 'standby', blend: 'screen', room: 'dark', cameraOn: false, cameraStarting: false,
+  cut: 'standby', blend: 'opaque', room: 'dark', cameraOn: false, cameraStarting: false,
   soundOn: true, attackVoice: true, ended: false,
   hold: 0, cutStart: 0, endedAt: 0, cues: [],
   tune: { scale: 100, lift: 0, bright: 100, alpha: 100 },
@@ -654,11 +774,14 @@ function playCut(name) {
     if (id !== cut.video) {
       try { v.pause(); } catch (e) {}
       v.classList.remove('on', 'ended');
+      mirrorCine(v);
     }
   });
   const v = VIDEOS[cut.video];
   v.classList.remove('ended');
   v.classList.add('on');
+  mirrorCine(v);
+  if (ALPHA_BACKEND === 'packed' && !PACKED[name]) initPackedRenderer(name);
   try { v.currentTime = 0; } catch (e) {}
   const pr = v.play();
   if (pr && pr.catch) pr.catch(function () {});
@@ -697,12 +820,13 @@ function onEnded(e) {
   state.endedAt = performance.now();
   app.setAttribute('data-playing', '0');
   v.classList.add('ended');           /* 마지막 프레임 정지 + 미세 호흡 */
+  mirrorCine(v);
   hideSubtitle();
 }
 
 /* ---------- 합성 모드 ---------- */
 function setBlend(mode) {
-  if (!BLENDS[mode]) mode = 'screen';
+  if (!BLENDS[mode]) mode = 'opaque';
   state.blend = mode;
   app.setAttribute('data-blend', mode);
   btnBlend.textContent = BLENDS[mode].label;
@@ -1245,12 +1369,17 @@ window.addEventListener('keydown', function (e) {
 });
 
 /* ---------- init ---------- */
+app.setAttribute('data-alpha', ALPHA_BACKEND);
 Object.keys(VIDEOS).forEach(function (id) {
-  VIDEOS[id].addEventListener('ended', onEnded);
-  VIDEOS[id].addEventListener('error', function () { /* 로드 실패는 조용히 무시(배경+HUD는 동작) */ });
+  const v = VIDEOS[id];
+  const src = v.getAttribute(ALPHA_BACKEND === 'packed' ? 'data-packed' : 'data-webm');
+  if (src) v.src = src;
+  v.addEventListener('ended', onEnded);
+  v.addEventListener('error', function () { /* 로드 실패는 조용히 무시(배경+HUD는 동작) */ });
 });
+if (ALPHA_BACKEND === 'packed') requestAnimationFrame(packedLoop);
 
-setBlend('screen');
+setBlend('opaque');
 state.room = 'dark';
 app.setAttribute('data-bg', 'dark');
 btnRoom.textContent = ROOMS.dark.label;
@@ -1260,6 +1389,7 @@ applyTune();
 (function showStandbyFrame() {
   const v = VIDEOS['v-intro'];
   v.classList.add('on');
+  mirrorCine(v);
   function seek() { if (state.cut === 'standby') { try { v.currentTime = 0.04; } catch (e) {} } }
   if (v.readyState >= 2) seek(); else v.addEventListener('loadeddata', seek, { once: true });
 })();
@@ -1281,7 +1411,14 @@ function snapshot() {
     hold: +state.hold.toFixed(3),
     playing: app.getAttribute('data-playing'),
     cutTimeMs: cut ? Math.round(performance.now() - state.cutStart) : null,
+    alphaBackend: ALPHA_BACKEND,
     video: { id: v.id, t: +v.currentTime.toFixed(2), paused: v.paused, on: v.classList.contains('on'), endedClass: v.classList.contains('ended'), w: v.videoWidth, h: v.videoHeight },
+    canvas: (function () {
+      const cn = state.cut === 'standby' ? 'intro' : state.cut;
+      const cc = ALPHA_CANVAS[cn];
+      const rec = PACKED[cn] || null;
+      return { on: cc ? cc.classList.contains('on') : false, endedClass: cc ? cc.classList.contains('ended') : false, packedOk: !!(rec && rec.ok), drawn: rec ? rec.drawn : 0 };
+    })(),
     subtitle: { show: state.subtitle.show, visible: subEl.classList.contains('show'), text: subText.textContent, kind: subKind.textContent },
     tune: { scale: state.tune.scale, lift: state.tune.lift, bright: state.tune.bright, alpha: state.tune.alpha },
     cues: state.cues.map(function (c) { return { cut: c.cut, key: c.key, dueMs: c.dueMs, atMs: c.atMs, played: c.played }; }),
