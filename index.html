@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05030A">
+<link rel="icon" href="data:,">
+<meta name="description" content="근위 기사 시네마틱 웹 AR 테스트판 — 카메라/데모 룸 배경 위에 3컷 시네마틱 영상을 screen(홀로그램) 합성으로 띄우는 단독 실행 웹 AR">
+<title>근위 기사 시네마틱 AR — 그림자 군단 AR</title>
+<style>
+:root{
+  --accent:#B070FF; --accent-2:#2EF2FF;
+  --bg-void:#05030A; --purple:#8B3DFF; --cyan:#2EF2FF; --crimson:#FF2E54; --gold:#FFC857;
+  --text:#F4F1FF; --muted:#B4ACD0; --line:rgba(255,255,255,.14);
+  --glass-b:rgba(255,255,255,.2);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#030208;color:var(--text);overflow:hidden;
+  font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font-family:inherit;cursor:pointer}
+[hidden]{display:none !important}
+
+/* ===== app shell ===== */
+#app{
+  --accent-rgb:176,112,255;
+  --scale:1; --lift:0; --bright:1; --alpha:1;
+  --stageW:86.5%;
+  --stageW:min(86.5%, calc(70dvh * 0.5625));
+  --stageBottom:14.5%;
+  position:fixed;inset:0;max-width:480px;margin:0 auto;overflow:hidden;
+  background:var(--bg-void);isolation:isolate;
+  touch-action:manipulation;
+}
+#app.shake{animation:screenShake .52s cubic-bezier(.36,.07,.19,.97)}
+@keyframes screenShake{
+  0%,100%{transform:translate(0,0)}
+  12%{transform:translate(-5px,3px)}
+  26%{transform:translate(5px,-4px)}
+  40%{transform:translate(-4px,-2px)}
+  56%{transform:translate(4px,3px)}
+  72%{transform:translate(-2px,1px)}
+  86%{transform:translate(2px,-1px)}
+}
+
+/* ===== 1) AR background: camera or demo room ===== */
+#bg{position:absolute;inset:0;z-index:0;overflow:hidden;background:#07050D}
+#bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .55s ease;will-change:opacity}
+#demoBright{opacity:0}
+#app[data-bg="bright"] #demoBright{opacity:1}
+#app[data-bg="bright"] #demoDark{opacity:0}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;opacity:0;transition:opacity .55s ease}
+#app[data-bg="camera"] #cam{opacity:1}
+#app[data-bg="camera"] #bg img{opacity:0}
+#bgGrade{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(120% 80% at 50% 44%,rgba(5,3,10,0) 48%,rgba(5,3,10,.42) 100%)}
+
+/* ===== 2) hologram backdrop shade (dim behind the knight in bright rooms) ===== */
+#holoShade{position:absolute;left:50%;bottom:var(--stageBottom);width:var(--stageW);aspect-ratio:9/16;z-index:1;pointer-events:none;
+  transform:translateX(-50%) translateY(calc(var(--lift) * -1px)) scale(var(--scale));transform-origin:50% 90%;
+  background:radial-gradient(ellipse 37% 43% at 50% 53%,rgba(5,2,12,.72) 0%,rgba(5,2,12,.5) 46%,rgba(5,2,12,0) 78%);
+  opacity:0;transition:opacity .35s ease}
+#app[data-bg="dark"] #holoShade{opacity:.5}
+#app[data-bg="bright"] #holoShade{opacity:.9}
+#app[data-bg="camera"] #holoShade{opacity:.42}
+#app[data-blend="normal"] #holoShade{opacity:0}
+
+/* ===== 3) ground light pool under the knight's feet ===== */
+#groundGlow{position:absolute;left:50%;z-index:2;pointer-events:none;mix-blend-mode:screen;border-radius:50%;
+  bottom:calc(var(--stageBottom) + 6.6% + var(--lift) * 1px);
+  width:calc(62% * var(--scale));height:8.5%;transform:translateX(-50%);filter:blur(7px);
+  background:radial-gradient(closest-side,rgba(var(--accent-rgb),.62) 0%,rgba(var(--accent-rgb),.24) 44%,rgba(var(--accent-rgb),0) 100%);
+  opacity:.7;transition:opacity .3s ease,background .35s ease;animation:groundPulse 2.8s ease-in-out infinite}
+#app[data-cut="standby"] #groundGlow{animation:none;opacity:.3}
+#app[data-blend="normal"] #groundGlow{animation:none;opacity:0}
+@keyframes groundPulse{0%,100%{opacity:.55;transform:translateX(-50%) scale(.96)}50%{opacity:.85;transform:translateX(-50%) scale(1.04)}}
+
+/* ===== 4) cinematic video cuts (screen / lighten / normal blend + feathered mask) ===== */
+.cine{
+  position:absolute;left:50%;bottom:var(--stageBottom);width:var(--stageW);aspect-ratio:9/16;height:auto;z-index:3;
+  pointer-events:none;opacity:0;
+  transform:translateX(-50%) translateY(calc(var(--lift) * -1px)) scale(var(--scale));transform-origin:50% 90%;
+  background:transparent;
+  -webkit-mask-image:
+    radial-gradient(ellipse 64% 68% at 50% 50%,#000 46%,rgba(0,0,0,.6) 74%,rgba(0,0,0,0) 100%),
+    linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 6%,#000 77%,rgba(0,0,0,0) 98%),
+    linear-gradient(to right,rgba(0,0,0,0) 0%,#000 9%,#000 91%,rgba(0,0,0,0) 100%);
+  mask-image:
+    radial-gradient(ellipse 64% 68% at 50% 50%,#000 46%,rgba(0,0,0,.6) 74%,rgba(0,0,0,0) 100%),
+    linear-gradient(to bottom,rgba(0,0,0,0) 0%,#000 6%,#000 77%,rgba(0,0,0,0) 98%),
+    linear-gradient(to right,rgba(0,0,0,0) 0%,#000 9%,#000 91%,rgba(0,0,0,0) 100%);
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+  -webkit-mask-composite:source-in;mask-composite:intersect;
+  transition:opacity .28s ease;
+  will-change:opacity,transform,filter;
+}
+.cine.on{opacity:var(--alpha)}
+/* 홀로그램(screen): 어두운 배경을 날리고 빛·캐릭터·바닥 일부만 남김 */
+#app[data-blend="screen"] .cine{
+  mix-blend-mode:screen;
+  filter:brightness(calc(var(--bright) * 1.05)) contrast(1.07) saturate(1.16);
+}
+/* 라이튼(lighten): 어두운 부분을 더 깔끔하게 제거 + 대비/채도 상향 */
+#app[data-blend="lighten"] .cine{
+  mix-blend-mode:lighten;
+  filter:brightness(calc(var(--bright) * 1.1)) contrast(1.2) saturate(1.24);
+}
+/* 원본: 비교 확인용 */
+#app[data-blend="normal"] .cine{
+  mix-blend-mode:normal;
+  filter:brightness(var(--bright)) contrast(1.02) saturate(1.02);
+}
+.cine.on.ended{animation:cineBreath 4.4s ease-in-out infinite}
+@keyframes cineBreath{
+  0%,100%{transform:translateX(-50%) translateY(calc(var(--lift) * -1px)) scale(var(--scale))}
+  50%{transform:translateX(-50%) translateY(calc(var(--lift) * -1px - 2px)) scale(calc(var(--scale) * 1.007))}
+}
+
+/* ===== 5) flash ===== */
+#flash{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(62% 48% at 50% 46%,rgba(186,140,255,.55),rgba(0,0,0,0) 72%)}
+
+/* ===== HUD shades ===== */
+#topShade{position:absolute;left:0;right:0;top:0;height:128px;z-index:10;pointer-events:none;
+  background:linear-gradient(180deg,rgba(5,3,10,.74) 0%,rgba(5,3,10,.36) 58%,rgba(5,3,10,0) 100%)}
+#botShade{position:absolute;left:0;right:0;bottom:0;height:172px;z-index:10;pointer-events:none;
+  background:linear-gradient(0deg,rgba(5,3,10,.82) 0%,rgba(5,3,10,.42) 46%,rgba(5,3,10,0) 100%)}
+
+/* ===== top HUD ===== */
+#topHud{position:absolute;left:0;right:0;top:0;z-index:12;display:flex;flex-direction:column;gap:6px;
+  padding:calc(8px + env(safe-area-inset-top)) 10px 0;pointer-events:none}
+#topHud > *{pointer-events:auto}
+#brandRow{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px}
+#brand{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;letter-spacing:.02em;white-space:nowrap;
+  text-shadow:0 1px 10px rgba(0,0,0,.8)}
+#brand .gem{width:10px;height:10px;transform:rotate(45deg);border-radius:2px;background:linear-gradient(135deg,var(--cyan),var(--purple));
+  box-shadow:0 0 10px var(--purple)}
+#brand b{color:var(--cyan);font-weight:900}
+#brand .tag{font-size:8.5px;font-weight:900;letter-spacing:.1em;padding:2.5px 6px;border-radius:6px;color:#07040f;
+  background:linear-gradient(135deg,var(--cyan),var(--purple));box-shadow:0 0 10px rgba(46,242,255,.45)}
+#cutLabel{font-size:10px;font-weight:900;letter-spacing:.08em;color:#fff;padding:3px 9px;border-radius:99px;
+  border:1px solid rgba(var(--accent-rgb),.7);background:rgba(10,5,22,.55);white-space:nowrap;
+  box-shadow:0 0 12px -3px rgba(var(--accent-rgb),.9);transition:border-color .25s,box-shadow .25s}
+#toolRow{display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none;padding:1px}
+#toolRow::-webkit-scrollbar{display:none}
+.chip{flex:none;height:32px;padding:0 9px;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:rgba(14,8,30,.66);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#d9d2f2;font-size:11px;font-weight:800;
+  display:inline-flex;align-items:center;gap:4px;white-space:nowrap;transition:border-color .15s,box-shadow .15s,background .15s,transform .08s}
+.chip:active{transform:scale(.95)}
+.chip.on{color:#fff;border-color:rgba(var(--accent-rgb),.85);box-shadow:0 0 12px -3px rgba(var(--accent-rgb),.9),inset 0 0 8px rgba(255,255,255,.06)}
+#btnTune{padding:0 8px;font-size:13px}
+#btnSound.off{color:#8d86a8;border-color:rgba(255,255,255,.14)}
+
+/* ===== collapsible tune panel ===== */
+#tunePanel{margin-top:2px;padding:10px 12px 11px;border-radius:16px;
+  background:linear-gradient(160deg,rgba(30,18,56,.86),rgba(12,7,26,.78));
+  border:1px solid var(--glass-b);box-shadow:0 10px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:tuneIn .18s ease-out}
+@keyframes tuneIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.tuneRow{display:grid;grid-template-columns:64px 1fr 46px;align-items:center;gap:8px;height:30px}
+.tuneRow label{font-size:10.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+.tuneRow input[type=range]{width:100%;height:22px;margin:0;accent-color:#9D6BFF;background:transparent}
+.tuneRow output{font-size:10.5px;font-weight:800;color:#fff;text-align:right;font-variant-numeric:tabular-nums}
+.tuneFoot{display:flex;gap:6px;margin-top:7px}
+.tuneFoot .chip{height:29px;font-size:10.5px}
+#btnAttackVoice.off{color:#8d86a8;border-color:rgba(255,255,255,.14);box-shadow:none}
+
+/* ===== subtitle bar ===== */
+#subtitle{position:absolute;left:11px;right:11px;bottom:calc(88px + env(safe-area-inset-bottom));z-index:14;
+  display:flex;align-items:center;gap:10px;padding:8px 12px 9px 10px;border-radius:14px;
+  border:1px solid var(--glass-b);border-left:3px solid var(--sub-accent,var(--crimson));
+  background:linear-gradient(90deg,rgba(9,4,20,.92),rgba(16,8,36,.78));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 10px 30px rgba(0,0,0,.5);
+  opacity:0;transform:translateY(12px);pointer-events:none;transition:opacity .22s,transform .22s}
+#subtitle.show{opacity:1;transform:none}
+#subtitle.hostile{--sub:#FF2E54;--sub-soft:rgba(255,46,84,.18);--sub-line:rgba(255,46,84,.55);--sub-txt:#FF9FB1;--sub-accent:#FF2E54}
+#subtitle.loyal{--sub:#2EF2FF;--sub-soft:rgba(46,242,255,.16);--sub-line:rgba(46,242,255,.55);--sub-txt:#9BF7FF;--sub-accent:#2EF2FF}
+#subtitle .subWho{flex:none;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:48px;max-width:86px}
+#subtitle .subWho b{font-size:11px;font-weight:900;white-space:nowrap;color:#fff}
+#subtitle .subWho em{font-style:normal;font-size:8px;font-weight:900;letter-spacing:.03em;padding:2px 6px;border-radius:99px;white-space:nowrap;
+  background:var(--sub-soft);color:var(--sub-txt);border:1px solid var(--sub-line)}
+#subtitle .subVox{flex:none;display:flex;align-items:flex-end;gap:2px;height:14px}
+#subtitle .subVox i{width:2.5px;height:4px;border-radius:2px;background:var(--sub);animation:voxBar .5s ease-in-out infinite alternate}
+#subtitle .subVox i:nth-child(2){animation-delay:.15s}
+#subtitle .subVox i:nth-child(3){animation-delay:.3s}
+@keyframes voxBar{from{height:3px;opacity:.5}to{height:14px;opacity:1}}
+#subtitle p{margin:0;font-size:13.5px;font-weight:800;line-height:1.4;color:#FFF;text-shadow:0 1px 0 #05030A;letter-spacing:-.005em}
+
+/* ===== hint / toast ===== */
+#hint{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:13;transform:translateX(-50%);
+  max-width:88%;padding:7px 14px;border-radius:99px;border:1px solid var(--glass-b);background:rgba(14,7,32,.72);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);font-size:11.5px;font-weight:800;text-align:center;
+  color:#E6E0FA;transition:opacity .35s;pointer-events:none;white-space:nowrap}
+#hint.off{opacity:0}
+#toast{position:absolute;left:50%;bottom:calc(176px + env(safe-area-inset-bottom));z-index:16;transform:translate(-50%,8px);
+  max-width:86%;padding:8px 15px;border-radius:99px;border:1px solid var(--glass-b);background:rgba(14,7,32,.88);
+  backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:12px;font-weight:700;text-align:center;
+  color:var(--text);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 6px 22px rgba(0,0,0,.45);white-space:nowrap}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ===== bottom action bar ===== */
+#bottomBar{position:absolute;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:1fr 1fr 1.6fr;gap:7px;
+  padding:8px 10px calc(10px + env(safe-area-inset-bottom))}
+.act{position:relative;overflow:hidden;height:60px;display:flex;align-items:center;justify-content:center;gap:6px;
+  border-radius:18px;color:var(--text);border:1px solid rgba(255,255,255,.2);
+  background:linear-gradient(160deg,rgba(28,17,52,.8),rgba(12,7,26,.68));
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  box-shadow:0 8px 24px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08);
+  transition:transform .08s,border-color .15s,box-shadow .15s}
+.act .ico{font-size:20px;line-height:1;filter:drop-shadow(0 0 8px rgba(var(--accent-rgb),.75))}
+.act .txt{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;text-align:left}
+.act b{font-size:14px;font-weight:900;letter-spacing:-.01em}
+.act small{font-size:9px;font-weight:800;color:var(--muted);white-space:nowrap}
+.act:active{transform:scale(.96)}
+.act.on{border-color:rgba(var(--accent-rgb),.95);box-shadow:0 0 20px -3px rgba(var(--accent-rgb),.9),0 8px 24px rgba(0,0,0,.45)}
+.act.on small{color:#fff}
+#btnKneel{touch-action:none;border-color:rgba(46,242,255,.4);background:linear-gradient(150deg,rgba(18,44,64,.82),rgba(22,10,48,.74))}
+#btnKneel .ico{filter:drop-shadow(0 0 8px rgba(46,242,255,.85))}
+#btnKneel.on{border-color:#2EF2FF;box-shadow:0 0 24px -3px rgba(46,242,255,.95),0 8px 24px rgba(0,0,0,.45)}
+#btnKneel .holdFill{position:absolute;left:0;bottom:0;height:4px;width:calc(var(--hold,0) * 100%);pointer-events:none;
+  background:linear-gradient(90deg,#2EF2FF,#8B3DFF);box-shadow:0 0 10px #2EF2FF;border-radius:2px}
+#btnKneel.holding{transform:scale(.97)}
+#btnKneel.holding .holdFill{background:linear-gradient(90deg,#2EF2FF,#fff)}
+
+@media (min-width:520px){
+  body{background:radial-gradient(60% 60% at 50% 30%,#12082a 0%,#030208 70%)}
+  #app{box-shadow:0 0 0 1px rgba(255,255,255,.07),0 30px 90px rgba(0,0,0,.7)}
+}
+@media (orientation:landscape){
+  #app{--stageW:86.5%;--stageW:min(58%, calc(78dvh * 0.5625));--stageBottom:5%}
+  #botShade{height:110px}
+}
+@media (max-height:700px){
+  .act{height:52px}
+  #subtitle{bottom:calc(78px + env(safe-area-inset-bottom))}
+  #hint{bottom:calc(82px + env(safe-area-inset-bottom))}
+  #toast{bottom:calc(150px + env(safe-area-inset-bottom))}
+}
+</style>
+</head>
+<body>
+<div id="app" data-blend="screen" data-bg="dark" data-cut="standby" data-playing="0">
+
+  <!-- 1) AR 배경: 카메라 또는 데모 룸(다크 / 내 방) -->
+  <div id="bg" aria-hidden="true">
+    <img id="demoDark" src="./assets/demo_room_dark.jpg" alt="">
+    <img id="demoBright" src="./assets/demo_room_bright.jpg" alt="">
+    <video id="cam" playsinline muted autoplay></video>
+    <div id="bgGrade"></div>
+  </div>
+
+  <!-- 2) 홀로그램 뒤 그림자(밝은 방에서 캐릭터 가시성 확보) -->
+  <div id="holoShade" aria-hidden="true"></div>
+
+  <!-- 3) 바닥 발광 -->
+  <div id="groundGlow" aria-hidden="true"></div>
+
+  <!-- 4) 시네마틱 3컷 영상 (투명 합성 레이어) -->
+  <video class="cine" id="v-intro"  data-cut="intro"  src="./videos/knight_intro.mp4"  playsinline muted preload="auto" aria-hidden="true"></video>
+  <video class="cine" id="v-attack" data-cut="attack" src="./videos/knight_attack.mp4" playsinline muted preload="auto" aria-hidden="true"></video>
+  <video class="cine" id="v-kneel"  data-cut="kneel"  src="./videos/knight_kneel.mp4"  playsinline muted preload="auto" aria-hidden="true"></video>
+
+  <!-- 5) 섬광 -->
+  <div id="flash" aria-hidden="true"></div>
+
+  <!-- HUD 가독성용 그라데이션 -->
+  <div id="topShade" aria-hidden="true"></div>
+  <div id="botShade" aria-hidden="true"></div>
+
+  <!-- 상단 HUD -->
+  <header id="topHud">
+    <div id="brandRow">
+      <div id="brand"><i class="gem"></i>그림자 군단 <b>AR</b><span class="tag">CINEMATIC</span></div>
+      <span id="cutLabel" aria-live="polite">STANDBY</span>
+    </div>
+    <div id="toolRow" role="toolbar" aria-label="AR 도구">
+      <button id="btnCam" class="chip" aria-label="카메라 켜기/끄기" aria-pressed="false">📷 카메라 ON</button>
+      <button id="btnRoom" class="chip" aria-label="데모 배경 전환(다크 룸 / 내 방 데모)">🌙 다크 룸</button>
+      <button id="btnBlend" class="chip" aria-label="합성 모드 전환(홀로그램 / 라이튼 / 원본)">🎭 홀로그램</button>
+      <button id="btnSound" class="chip on" aria-label="사운드 켜기/끄기" aria-pressed="true">🔊 사운드</button>
+      <button id="btnTune" class="chip" aria-label="크기·위치·밝기 조절 패널" aria-expanded="false">🎚</button>
+    </div>
+    <div id="tunePanel" hidden>
+      <div class="tuneRow"><label for="sScale">캐릭터 크기</label><input id="sScale" type="range" min="70" max="135" step="1" value="100"><output id="oScale">100%</output></div>
+      <div class="tuneRow"><label for="sLift">수직 위치</label><input id="sLift" type="range" min="-140" max="90" step="1" value="0"><output id="oLift">0px</output></div>
+      <div class="tuneRow"><label for="sBright">밝기</label><input id="sBright" type="range" min="60" max="160" step="1" value="100"><output id="oBright">100%</output></div>
+      <div class="tuneRow"><label for="sAlpha">투명도</label><input id="sAlpha" type="range" min="30" max="100" step="1" value="100"><output id="oAlpha">100%</output></div>
+      <div class="tuneFoot">
+        <button id="btnAttackVoice" class="chip on" aria-pressed="true" aria-label="베기 보이스 토글">🗣 베기 보이스 ON</button>
+        <button id="btnReset" class="chip" aria-label="조절값 초기화">↺ 초기화</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 시네마틱 자막 바 -->
+  <div id="subtitle" role="status" aria-live="polite">
+    <div class="subWho"><b>근위 기사</b><em id="subKind">등장 · 도발</em></div>
+    <div class="subVox" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p id="subText">“감히 내 영역에 발을 들이는가…!”</p>
+  </div>
+
+  <div id="hint">⚡ 등장 · ⚔ 베기 · 💙 「일어나라」 600ms 길게</div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- 하단 액션 바 -->
+  <footer id="bottomBar">
+    <button class="act" id="btnIntro" data-cut="intro" aria-label="등장 도발 연출">
+      <span class="ico">⚡</span><span class="txt"><b>등장</b><small>도발</small></span>
+    </button>
+    <button class="act" id="btnAttack" data-cut="attack" aria-label="베기 공격 연출">
+      <span class="ico">⚔</span><span class="txt"><b>베기</b><small>공격</small></span>
+    </button>
+    <button class="act" id="btnKneel" data-cut="kneel" aria-label="일어나라 600밀리초 길게 눌러 굴복 충성 연출">
+      <i class="holdFill"></i>
+      <span class="ico">💙</span><span class="txt"><b>굴복</b><small>「일어나라」 600ms 홀드</small></span>
+    </button>
+  </footer>
+</div>
+
+<script>
+window.__bootErrors = [];
+window.addEventListener('error', function (e) { window.__bootErrors.push(String(e.message || e.error || e)); }, true);
+</script>
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   그림자 군단 AR — 근위 기사 시네마틱 웹 AR 테스트판 (v1.0)
+   - 3컷 시네마틱 영상(knight_intro / knight_attack / knight_kneel)을
+     카메라 또는 데모 룸 배경 위에 mix-blend-mode(screen/lighten) + mask 페더로 합성
+   - 보이스 MP3 + SFX WAV 를 컷 전환과 밀리초 단위로 동기화 (+0.35s / +0.45s)
+   - 외부 CDN/네트워크 요청 0 (모든 자산 로컬 상대경로)
+   ===================================================================== */
+
+const $ = function (s) { return document.querySelector(s); };
+const app = $('#app');
+const HOLD_MS = 600;
+
+const BLENDS = {
+  screen:  { label: '🎭 홀로그램', name: '홀로그램(screen)' },
+  lighten: { label: '✨ 라이튼',   name: '라이튼(lighten)' },
+  normal:  { label: '🎞 원본',     name: '원본(normal)' }
+};
+const BLEND_ORDER = ['screen', 'lighten', 'normal'];
+
+const ROOMS = {
+  dark:   { label: '🌙 다크 룸',   name: '다크 룸' },
+  bright: { label: '🏠 내 방 데모', name: '내 방 데모' }
+};
+const ROOM_ORDER = ['dark', 'bright'];
+
+const CUTS = {
+  intro: {
+    title: '등장 · 도발', video: 'v-intro', accent: '176,112,255', flash: 'rgba(186,140,255,.55)', shake: false,
+    sfx: ['thunder', 'dark_wind'],
+    voice: { key: 'knight_intro', delay: 350, text: '“감히 내 영역에 발을 들이는가…!”', kind: '등장 · 도발', tone: 'hostile', hideAfter: 3800 }
+  },
+  attack: {
+    title: '베기 · 공격', video: 'v-attack', accent: '255,104,58', flash: 'rgba(255,128,72,.5)', shake: true,
+    sfx: [],
+    voice: { key: 'knight_resist', delay: 0, optional: true, text: '“아직… 무릎 꿇지 않는다!”', kind: '베기 · 공격', tone: 'hostile', hideAfter: 3300 }
+  },
+  kneel: {
+    title: '굴복 · 충성', video: 'v-kneel', accent: '46,242,255', flash: 'rgba(120,240,255,.5)', shake: false,
+    sfx: ['kneel_chime'],
+    voice: { key: 'knight_bow', delay: 450, text: '“…나의 검을 바칩니다, 군주님.”', kind: '굴복 · 충성', tone: 'loyal', hideAfter: 3600 }
+  }
+};
+
+const AUDIO = {
+  thunder:       { src: './audio/sfx/sfx_thunder_appear.wav', vol: 0.9 },
+  dark_wind:     { src: './audio/sfx/sfx_dark_wind.wav',      vol: 0.5 },
+  kneel_chime:   { src: './audio/sfx/sfx_kneel_chime.wav',    vol: 0.95 },
+  knight_intro:  { src: './audio/voices/knight_intro.mp3',    vol: 1.0 },
+  knight_resist: { src: './audio/voices/knight_resist.mp3',   vol: 1.0 },
+  knight_bow:    { src: './audio/voices/knight_bow.mp3',      vol: 1.0 }
+};
+
+/* ---------- elements ---------- */
+const camEl = $('#cam');
+const flashEl = $('#flash');
+const subEl = $('#subtitle');
+const subKind = $('#subKind');
+const subText = $('#subText');
+const toastEl = $('#toast');
+const hintEl = $('#hint');
+const cutLabel = $('#cutLabel');
+const tunePanel = $('#tunePanel');
+const btnCam = $('#btnCam'), btnRoom = $('#btnRoom'), btnBlend = $('#btnBlend'),
+      btnSound = $('#btnSound'), btnTune = $('#btnTune'), btnAttackVoice = $('#btnAttackVoice'),
+      btnReset = $('#btnReset'), btnIntro = $('#btnIntro'), btnAttack = $('#btnAttack'),
+      btnKneel = $('#btnKneel');
+const sScale = $('#sScale'), sLift = $('#sLift'), sBright = $('#sBright'), sAlpha = $('#sAlpha');
+const oScale = $('#oScale'), oLift = $('#oLift'), oBright = $('#oBright'), oAlpha = $('#oAlpha');
+
+const VIDEOS = {};
+Array.prototype.forEach.call(document.querySelectorAll('.cine'), function (v) { VIDEOS[v.id] = v; });
+
+/* ---------- state ---------- */
+const state = {
+  cut: 'standby', blend: 'screen', room: 'dark', cameraOn: false, cameraStarting: false,
+  soundOn: true, attackVoice: true, ended: false,
+  hold: 0, cutStart: 0, endedAt: 0, cues: [],
+  tune: { scale: 100, lift: 0, bright: 100, alpha: 100 },
+  subtitle: { show: false, text: '', kind: '' }
+};
+
+/* ---------- audio pool ---------- */
+const pool = {};
+Object.keys(AUDIO).forEach(function (k) {
+  try {
+    const a = new Audio(AUDIO[k].src);
+    a.preload = 'auto';
+    pool[k] = a;
+  } catch (e) { pool[k] = null; }
+});
+
+let timers = [];
+function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+
+function stopAllAudio() {
+  Object.keys(pool).forEach(function (k) {
+    const a = pool[k]; if (!a) return;
+    try { a.pause(); a.currentTime = 0; } catch (e) {}
+  });
+}
+
+function playClip(key, cutName, dueMs) {
+  const a = pool[key];
+  const rec = { cut: cutName, key: key, dueMs: dueMs, atMs: Math.round(performance.now() - state.cutStart), played: false };
+  state.cues.push(rec);
+  if (!state.soundOn || !a) return false;
+  try {
+    a.pause();
+    a.currentTime = 0;
+    a.volume = AUDIO[key].vol;
+    const p = a.play();
+    rec.played = true;
+    if (p && p.catch) p.catch(function () { rec.played = false; });
+  } catch (e) { rec.played = false; }
+  return true;
+}
+
+/* ---------- subtitle / toast ---------- */
+function showSubtitle(voice) {
+  subKind.textContent = voice.kind;
+  subText.textContent = voice.text;
+  subEl.classList.remove('hostile', 'loyal');
+  subEl.classList.add(voice.tone);
+  subEl.classList.add('show');
+  state.subtitle.show = true;
+  state.subtitle.text = voice.text;
+  state.subtitle.kind = voice.kind;
+  timers.push(setTimeout(hideSubtitle, voice.hideAfter));
+}
+function hideSubtitle() {
+  subEl.classList.remove('show');
+  state.subtitle.show = false;
+}
+
+let toastTimer = 0;
+function toast(msg, ms) {
+  toastEl.textContent = msg;
+  toastEl.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toastEl.classList.remove('on'); }, ms || 2000);
+}
+
+function flash(color) {
+  flashEl.style.background = 'radial-gradient(62% 48% at 50% 46%,' + color + ',rgba(0,0,0,0) 72%)';
+  if (flashEl.animate) {
+    flashEl.animate([{ opacity: 0 }, { opacity: 0.78, offset: 0.12 }, { opacity: 0 }], { duration: 700, easing: 'ease-out' });
+  }
+}
+
+function setCutActive(name) {
+  [btnIntro, btnAttack, btnKneel].forEach(function (b) {
+    b.classList.toggle('on', b.getAttribute('data-cut') === name);
+  });
+}
+
+/* ---------- 3컷 시네마틱 전환 ---------- */
+function playCut(name) {
+  const cut = CUTS[name];
+  if (!cut) return;
+  clearTimers();
+  stopAllAudio();
+  hideSubtitle();
+
+  state.cut = name;
+  state.ended = false;
+  state.cutStart = performance.now();
+  state.cues = [];
+  state.hold = 0;
+
+  app.setAttribute('data-cut', name);
+  app.setAttribute('data-playing', '1');
+  app.style.setProperty('--accent-rgb', cut.accent);
+  cutLabel.textContent = cut.title;
+  hintEl.classList.add('off');
+  setCutActive(name);
+
+  /* video switch (이전 컷은 멈추고 숨김, 대상 컷은 처음부터 재생) */
+  Object.keys(VIDEOS).forEach(function (id) {
+    const v = VIDEOS[id];
+    if (id !== cut.video) {
+      try { v.pause(); } catch (e) {}
+      v.classList.remove('on', 'ended');
+    }
+  });
+  const v = VIDEOS[cut.video];
+  v.classList.remove('ended');
+  v.classList.add('on');
+  try { v.currentTime = 0; } catch (e) {}
+  const pr = v.play();
+  if (pr && pr.catch) pr.catch(function () {});
+
+  /* flash / shake */
+  flash(cut.flash);
+  app.classList.remove('shake');
+  if (cut.shake) {
+    void app.offsetWidth;
+    app.classList.add('shake');
+    timers.push(setTimeout(function () { app.classList.remove('shake'); }, 560));
+  }
+
+  /* SFX (0ms) */
+  (cut.sfx || []).forEach(function (k) { playClip(k, name, 0); });
+
+  /* Voice + subtitle (+delay) */
+  const voice = cut.voice;
+  if (voice && (!voice.optional || state.attackVoice)) {
+    if (voice.delay > 0) {
+      timers.push(setTimeout(function () {
+        playClip(voice.key, name, voice.delay);
+        showSubtitle(voice);
+      }, voice.delay));
+    } else {
+      playClip(voice.key, name, 0);
+      showSubtitle(voice);
+    }
+  }
+}
+
+function onEnded(e) {
+  const v = e.target;
+  if (app.getAttribute('data-cut') !== v.getAttribute('data-cut')) return;
+  state.ended = true;
+  state.endedAt = performance.now();
+  app.setAttribute('data-playing', '0');
+  v.classList.add('ended');           /* 마지막 프레임 정지 + 미세 호흡 */
+  hideSubtitle();
+}
+
+/* ---------- 합성 모드 ---------- */
+function setBlend(mode) {
+  if (!BLENDS[mode]) mode = 'screen';
+  state.blend = mode;
+  app.setAttribute('data-blend', mode);
+  btnBlend.textContent = BLENDS[mode].label;
+  btnBlend.title = '합성 모드: ' + BLENDS[mode].name;
+}
+function cycleBlend() {
+  const i = BLEND_ORDER.indexOf(state.blend);
+  setBlend(BLEND_ORDER[(i + 1) % BLEND_ORDER.length]);
+  toast('🎭 합성 모드 — ' + BLENDS[state.blend].name, 1400);
+}
+
+/* ---------- 데모 룸 ---------- */
+function setRoom(room) {
+  if (!ROOMS[room]) room = 'dark';
+  state.room = room;
+  if (camStream) stopCamera();
+  app.setAttribute('data-bg', room);
+  btnRoom.textContent = ROOMS[room].label;
+  btnRoom.title = '데모 배경: ' + ROOMS[room].name;
+}
+function cycleRoom() {
+  const i = ROOM_ORDER.indexOf(state.room);
+  setRoom(ROOM_ORDER[(i + 1) % ROOM_ORDER.length]);
+  toast('🏠 데모 배경 — ' + ROOMS[state.room].name, 1400);
+}
+
+/* ---------- 카메라 ---------- */
+let camStream = null;
+
+function stopCamera() {
+  if (camStream) { try { camStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+  camStream = null;
+  state.cameraOn = false;
+  try { camEl.pause(); } catch (e) {}
+  camEl.srcObject = null;
+  app.setAttribute('data-bg', state.room);
+  btnCam.textContent = '📷 카메라 ON';
+  btnCam.classList.remove('on');
+  btnCam.setAttribute('aria-pressed', 'false');
+}
+
+function toggleCamera() {
+  if (state.cameraStarting) return Promise.resolve(false);
+  if (camStream) {
+    stopCamera();
+    toast('📷 카메라 OFF — ' + ROOMS[state.room].name + ' 데모', 1600);
+    return Promise.resolve(false);
+  }
+  state.cameraStarting = true;
+  return new Promise(function (resolve) {
+    let md = null;
+    try { md = navigator.mediaDevices; } catch (e) {}
+    if (!md || !md.getUserMedia) {
+      state.cameraStarting = false;
+      toast('📷 이 환경에서는 카메라를 쓸 수 없어 ' + ROOMS[state.room].name + ' 데모로 진행합니다', 2400);
+      resolve(false); return;
+    }
+    md.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } })
+      .then(function (stream) {
+        camStream = stream;
+        state.cameraOn = true;
+        camEl.srcObject = stream;
+        let pp = null;
+        try { pp = camEl.play(); } catch (e) {}
+        if (pp && pp.catch) pp.catch(function () {});
+        app.setAttribute('data-bg', 'camera');
+        btnCam.textContent = '📷 카메라 OFF';
+        btnCam.classList.add('on');
+        btnCam.setAttribute('aria-pressed', 'true');
+        toast('📷 카메라 ON — 실제 배경 위에 AR 합성', 1800);
+      })
+      .catch(function () {
+        state.cameraOn = false;
+        app.setAttribute('data-bg', state.room);
+        btnCam.textContent = '📷 카메라 ON';
+        btnCam.classList.remove('on');
+        toast('📷 카메라를 열 수 없어 ' + ROOMS[state.room].name + ' 데모로 진행합니다', 2400);
+      })
+      .then(function () { state.cameraStarting = false; resolve(state.cameraOn); });
+  });
+}
+
+/* ---------- 사운드 ---------- */
+function toggleSound() {
+  state.soundOn = !state.soundOn;
+  btnSound.textContent = state.soundOn ? '🔊 사운드' : '🔇 사운드';
+  btnSound.classList.toggle('on', state.soundOn);
+  btnSound.classList.toggle('off', !state.soundOn);
+  btnSound.setAttribute('aria-pressed', state.soundOn ? 'true' : 'false');
+  if (!state.soundOn) stopAllAudio();
+  toast(state.soundOn ? '🔊 사운드 ON' : '🔇 사운드 OFF', 1200);
+}
+
+function setAttackVoice(on) {
+  state.attackVoice = !!on;
+  btnAttackVoice.textContent = '🗣 베기 보이스 ' + (state.attackVoice ? 'ON' : 'OFF');
+  btnAttackVoice.classList.toggle('on', state.attackVoice);
+  btnAttackVoice.classList.toggle('off', !state.attackVoice);
+  btnAttackVoice.setAttribute('aria-pressed', state.attackVoice ? 'true' : 'false');
+}
+
+/* ---------- 미세 조절 슬라이더 ---------- */
+function applyTune() {
+  const t = state.tune;
+  app.style.setProperty('--scale', (t.scale / 100).toFixed(3));
+  app.style.setProperty('--lift', String(t.lift));
+  app.style.setProperty('--bright', (t.bright / 100).toFixed(3));
+  app.style.setProperty('--alpha', (t.alpha / 100).toFixed(3));
+  oScale.textContent = t.scale + '%';
+  oLift.textContent = t.lift + 'px';
+  oBright.textContent = t.bright + '%';
+  oAlpha.textContent = t.alpha + '%';
+}
+function bindSlider(input, key) {
+  input.addEventListener('input', function () {
+    state.tune[key] = parseInt(input.value, 10) || 0;
+    applyTune();
+  });
+}
+function resetTune() {
+  state.tune = { scale: 100, lift: 0, bright: 100, alpha: 100 };
+  sScale.value = 100; sLift.value = 0; sBright.value = 100; sAlpha.value = 100;
+  applyTune();
+  toast('↺ 조절값을 초기화했습니다', 1200);
+}
+
+/* ---------- 「일어나라」 600ms 홀드 ---------- */
+let holdActive = false, holdDone = false, holdStart = 0, holdRaf = 0;
+function holdBegin(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  if (holdActive) return;
+  holdActive = true; holdDone = false; holdStart = performance.now();
+  btnKneel.classList.add('holding');
+  tickHold();
+}
+function tickHold() {
+  if (!holdActive) return;
+  const p = Math.min(1, (performance.now() - holdStart) / HOLD_MS);
+  state.hold = p;
+  btnKneel.style.setProperty('--hold', p.toFixed(3));
+  if (p >= 1) {
+    holdActive = false; holdDone = true;
+    btnKneel.classList.remove('holding');
+    btnKneel.style.setProperty('--hold', '1');
+    toast('💙 「일어나라」 — 굴복', 1300);
+    playCut('kneel');
+    timers.push(setTimeout(function () { btnKneel.style.setProperty('--hold', '0'); }, 520));
+    return;
+  }
+  holdRaf = requestAnimationFrame(tickHold);
+}
+function holdEnd() {
+  if (!holdActive) return;
+  holdActive = false;
+  cancelAnimationFrame(holdRaf);
+  btnKneel.classList.remove('holding');
+  btnKneel.style.setProperty('--hold', '0');
+  state.hold = 0;
+  if (!holdDone) toast('💙 「일어나라」를 0.6초 이상 길게 눌러 주세요', 1700);
+}
+
+/* ---------- events ---------- */
+btnIntro.addEventListener('click', function () { playCut('intro'); });
+btnAttack.addEventListener('click', function () { playCut('attack'); });
+
+btnKneel.addEventListener('pointerdown', holdBegin);
+btnKneel.addEventListener('keydown', function (e) {
+  if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); holdBegin(e); }
+});
+btnKneel.addEventListener('keyup', function (e) {
+  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); holdEnd(); }
+});
+window.addEventListener('pointerup', holdEnd);
+window.addEventListener('pointercancel', holdEnd);
+window.addEventListener('blur', holdEnd);
+btnKneel.addEventListener('click', function (e) { e.preventDefault(); });
+btnKneel.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+btnCam.addEventListener('click', function () { toggleCamera(); });
+btnRoom.addEventListener('click', cycleRoom);
+btnBlend.addEventListener('click', cycleBlend);
+btnSound.addEventListener('click', toggleSound);
+btnTune.addEventListener('click', function () {
+  const open = tunePanel.hasAttribute('hidden');
+  if (open) tunePanel.removeAttribute('hidden'); else tunePanel.setAttribute('hidden', '');
+  btnTune.classList.toggle('on', open);
+  btnTune.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+btnAttackVoice.addEventListener('click', function () { setAttackVoice(!state.attackVoice); });
+btnReset.addEventListener('click', resetTune);
+
+bindSlider(sScale, 'scale');
+bindSlider(sLift, 'lift');
+bindSlider(sBright, 'bright');
+bindSlider(sAlpha, 'alpha');
+
+window.addEventListener('keydown', function (e) {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.repeat) return;
+  const k = String(e.key || '').toLowerCase();
+  if (k === '1') playCut('intro');
+  else if (k === '2') playCut('attack');
+  else if (k === '3') playCut('kneel');
+  else if (k === 'c') toggleCamera();
+  else if (k === 'b') cycleBlend();
+  else if (k === 'r') cycleRoom();
+  else if (k === 'm') toggleSound();
+});
+
+/* ---------- init ---------- */
+Object.keys(VIDEOS).forEach(function (id) {
+  VIDEOS[id].addEventListener('ended', onEnded);
+  VIDEOS[id].addEventListener('error', function () { /* 로드 실패는 조용히 무시(배경+HUD는 동작) */ });
+});
+
+setBlend('screen');
+state.room = 'dark';
+app.setAttribute('data-bg', 'dark');
+btnRoom.textContent = ROOMS.dark.label;
+applyTune();
+
+/* STANDBY: 등장 컷 첫 프레임을 정지 상태로 보여줌 */
+(function showStandbyFrame() {
+  const v = VIDEOS['v-intro'];
+  v.classList.add('on');
+  function seek() { if (state.cut === 'standby') { try { v.currentTime = 0.04; } catch (e) {} } }
+  if (v.readyState >= 2) seek(); else v.addEventListener('loadeddata', seek, { once: true });
+})();
+
+function snapshot() {
+  const cut = CUTS[state.cut];
+  const v = cut ? VIDEOS[cut.video] : VIDEOS['v-intro'];
+  return {
+    cut: state.cut,
+    cutTitle: cut ? cut.title : 'STANDBY',
+    blend: state.blend,
+    blendLabel: BLENDS[state.blend].label,
+    room: state.room,
+    bg: app.getAttribute('data-bg'),
+    cameraOn: state.cameraOn,
+    soundOn: state.soundOn,
+    attackVoice: state.attackVoice,
+    ended: state.ended,
+    hold: +state.hold.toFixed(3),
+    playing: app.getAttribute('data-playing'),
+    cutTimeMs: cut ? Math.round(performance.now() - state.cutStart) : null,
+    video: { id: v.id, t: +v.currentTime.toFixed(2), paused: v.paused, on: v.classList.contains('on'), endedClass: v.classList.contains('ended'), w: v.videoWidth, h: v.videoHeight },
+    subtitle: { show: state.subtitle.show, visible: subEl.classList.contains('show'), text: subText.textContent, kind: subKind.textContent },
+    tune: { scale: state.tune.scale, lift: state.tune.lift, bright: state.tune.bright, alpha: state.tune.alpha },
+    cues: state.cues.map(function (c) { return { cut: c.cut, key: c.key, dueMs: c.dueMs, atMs: c.atMs, played: c.played }; }),
+    toast: toastEl.classList.contains('on') ? toastEl.textContent : '',
+    cutLabel: cutLabel.textContent,
+    hintOff: hintEl.classList.contains('off'),
+    shake: app.classList.contains('shake')
+  };
+}
+
+window.__cine = {
+  snapshot: snapshot,
+  play: playCut,
+  setBlend: setBlend,
+  cycleBlend: cycleBlend,
+  setRoom: setRoom,
+  cycleRoom: cycleRoom,
+  toggleCamera: toggleCamera,
+  toggleSound: toggleSound,
+  setAttackVoice: setAttackVoice,
+  resetTune: resetTune,
+  hold: { begin: holdBegin, end: holdEnd, ms: HOLD_MS },
+  poolKeys: Object.keys(pool),
+  audio: function () {
+    const o = {};
+    Object.keys(pool).forEach(function (k) {
+      const a = pool[k];
+      o[k] = a ? { paused: a.paused, t: +a.currentTime.toFixed(2), dur: +(a.duration || 0).toFixed(2), vol: +a.volume.toFixed(2) } : null;
+    });
+    return o;
+  }
+};
+})();
+</script>
+</body>
+</html>
