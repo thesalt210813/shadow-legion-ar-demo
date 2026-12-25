@@ -57,7 +57,7 @@ button{font-family:inherit;cursor:pointer}
 
 /* ===== 2) hologram backdrop shade (dim behind the knight in bright rooms) ===== */
 #holoShade{position:absolute;left:50%;bottom:var(--stageBottom);width:var(--stageW);aspect-ratio:9/16;z-index:1;pointer-events:none;
-  transform:translateX(-50%) translateY(calc(var(--lift) * -1px)) scale(var(--scale));transform-origin:50% 90%;
+  transform:translateX(-50%) translate(var(--qrdx,0px), calc(var(--lift) * -1px + var(--qrdy,0px))) scale(var(--scale));transform-origin:50% 90%;
   background:radial-gradient(ellipse 37% 43% at 50% 53%,rgba(5,2,12,.72) 0%,rgba(5,2,12,.5) 46%,rgba(5,2,12,0) 78%);
   opacity:0;transition:opacity .35s ease}
 #app[data-bg="dark"] #holoShade{opacity:.5}
@@ -87,10 +87,10 @@ button{font-family:inherit;cursor:pointer}
 .cine{
   position:absolute;left:50%;bottom:var(--stageBottom);width:var(--stageW);aspect-ratio:9/16;height:auto;z-index:3;
   pointer-events:none;opacity:0;
-  transform:translateX(-50%) translateY(calc(var(--lift) * -1px)) scale(var(--scale));transform-origin:50% 90%;
+  transform:translateX(-50%) translate(var(--qrdx,0px), calc(var(--lift) * -1px + var(--qrdy,0px))) scale(var(--scale));transform-origin:50% 90%;
   background:transparent;
   -webkit-mask-image:none;mask-image:none;
-  transition:opacity .28s ease;
+  transition:opacity .28s ease, transform .3s ease, filter .3s ease;
   will-change:opacity,transform,filter;
 }
 .cine.on{opacity:var(--alpha)}
@@ -120,8 +120,8 @@ button{font-family:inherit;cursor:pointer}
 #app[data-alpha="packed"] video.cine{opacity:0 !important}
 .cine.on.ended{animation:cineBreath 4.4s ease-in-out infinite}
 @keyframes cineBreath{
-  0%,100%{transform:translateX(-50%) translateY(calc(var(--lift) * -1px)) scale(var(--scale))}
-  50%{transform:translateX(-50%) translateY(calc(var(--lift) * -1px - 2px)) scale(calc(var(--scale) * 1.007))}
+  0%,100%{transform:translateX(-50%) translate(var(--qrdx,0px), calc(var(--lift) * -1px + var(--qrdy,0px))) scale(var(--scale))}
+  50%{transform:translateX(-50%) translate(var(--qrdx,0px), calc(var(--lift) * -1px - 2px + var(--qrdy,0px))) scale(calc(var(--scale) * 1.007))}
 }
 
 /* ===== 5) flash ===== */
@@ -329,6 +329,31 @@ button{font-family:inherit;cursor:pointer}
   .qrSkip{height:42px}
 }
 
+/* ===== QR 추적 상태 배지 (QR 이탈 · 1.0s 카운트다운 / 숨김 안내) ===== */
+#qrTrackBadge{position:absolute;left:50%;top:calc(72px + env(safe-area-inset-top));transform:translateX(-50%);z-index:16;
+  padding:5px 12px;border-radius:99px;font-size:11px;font-weight:900;letter-spacing:.01em;white-space:nowrap;
+  color:#FFE7B0;background:rgba(30,14,4,.82);border:1px solid rgba(255,200,87,.65);
+  box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 16px -6px rgba(255,200,87,.8);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);pointer-events:none;font-variant-numeric:tabular-nums}
+#qrTrackBadge.hidden-state{color:#FFB4C0;border-color:rgba(255,46,84,.7);background:rgba(34,8,14,.84);
+  box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 16px -6px rgba(255,46,84,.8)}
+@media (orientation:landscape){
+  #qrTrackBadge{top:calc(64px + env(safe-area-inset-top))}
+}
+
+/* ===== 🎯 QR 추적 모드: 1.0초 유예 경과 → 어둠 속으로 페이드아웃 (opacity 0 · scale 0.92 · blur 4px) ===== */
+#app[data-qrpres="out"] .cine{
+  opacity:0 !important;
+  transform:translateX(-50%) translate(var(--qrdx,0px), calc(var(--lift) * -1px + var(--qrdy,0px))) scale(calc(var(--scale) * 0.92)) !important;
+  filter:blur(4px) !important;
+  transition:opacity .4s ease, transform .42s ease, filter .42s ease !important;
+}
+#app[data-qrpres="out"] #groundGlow{opacity:0 !important;animation:none;transition:opacity .4s ease}
+#app[data-qrpres="out"] #holoShade{opacity:0 !important;transition:opacity .4s ease}
+#app[data-qrpres="out"] #subtitle{opacity:0 !important}
+#btnQrTrack.on{color:#fff;border-color:rgba(46,242,255,.85);box-shadow:0 0 12px -3px rgba(46,242,255,.9),inset 0 0 8px rgba(255,255,255,.06)}
+#btnQrTrack.fixed{color:#FFE9A8;border-color:rgba(255,200,87,.85);box-shadow:0 0 12px -3px rgba(255,200,87,.8),inset 0 0 8px rgba(255,255,255,.06)}
+
 @media (min-width:520px){
   body{background:radial-gradient(60% 60% at 50% 30%,#12082a 0%,#030208 70%)}
   #app{box-shadow:0 0 0 1px rgba(255,255,255,.07),0 30px 90px rgba(0,0,0,.7)}
@@ -346,7 +371,7 @@ button{font-family:inherit;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="app" data-blend="opaque" data-alpha="webm" data-bg="dark" data-cut="standby" data-playing="0" data-qr="gate">
+<div id="app" data-blend="opaque" data-alpha="webm" data-bg="dark" data-cut="standby" data-playing="0" data-qr="gate" data-qr-mode="track" data-qrtrack="off">
 
   <!-- 1) AR 배경: 카메라 또는 데모 룸(다크 / 내 방) -->
   <div id="bg" aria-hidden="true">
@@ -386,6 +411,7 @@ button{font-family:inherit;cursor:pointer}
     </div>
     <div id="toolRow" role="toolbar" aria-label="AR 도구">
       <button id="btnQrRescan" class="chip qrchip" aria-label="QR 다시 스캔 화면 열기">▦ QR 다시 스캔</button>
+      <button id="btnQrTrack" class="chip on" aria-label="QR 추적 모드 / 화면 고정 모드 전환" aria-pressed="true" title="🎯 QR 추적: QR이 1초 사라지면 캐릭터가 어둠 속으로 숨음 (탭 → 📌 화면 고정)">🎯 QR 추적</button>
       <button id="btnCam" class="chip" aria-label="카메라 켜기/끄기" aria-pressed="false">📷 카메라 ON</button>
       <button id="btnRoom" class="chip" aria-label="데모 배경 전환(다크 룸 / 내 방 데모)">🌙 다크 룸</button>
       <button id="btnBlend" class="chip" aria-label="합성 모드 전환(불투명 AR / 홀로그램 / 라이튼 / 원본)" title="합성 모드: 불투명 AR(누끼)">💎 불투명 AR</button>
@@ -413,6 +439,7 @@ button{font-family:inherit;cursor:pointer}
 
   <div id="hint">⚡ 등장 · ⚔ 베기 · 💙 「일어나라」 600ms 길게</div>
   <div id="toast" role="status" aria-live="polite"></div>
+  <div id="qrTrackBadge" role="status" aria-live="polite" hidden></div>
 
   <!-- 하단 액션 바 -->
   <footer id="bottomBar">
@@ -568,7 +595,7 @@ const tunePanel = $('#tunePanel');
 const btnCam = $('#btnCam'), btnRoom = $('#btnRoom'), btnBlend = $('#btnBlend'),
       btnSound = $('#btnSound'), btnTune = $('#btnTune'), btnAttackVoice = $('#btnAttackVoice'),
       btnReset = $('#btnReset'), btnIntro = $('#btnIntro'), btnAttack = $('#btnAttack'),
-      btnKneel = $('#btnKneel');
+      btnKneel = $('#btnKneel'), btnQrTrack = $('#btnQrTrack'), qrTrackBadge = $('#qrTrackBadge');
 const sScale = $('#sScale'), sLift = $('#sLift'), sBright = $('#sBright'), sAlpha = $('#sAlpha');
 const oScale = $('#oScale'), oLift = $('#oLift'), oBright = $('#oBright'), oAlpha = $('#oAlpha');
 
@@ -667,7 +694,8 @@ const state = {
   hold: 0, cutStart: 0, endedAt: 0, cues: [],
   tune: { scale: 100, lift: 0, bright: 100, alpha: 100 },
   subtitle: { show: false, text: '', kind: '' },
-  qr: null
+  qr: null,
+  qrMode: 'track', summoned: false
 };
 
 /* ---------- audio pool ---------- */
@@ -685,10 +713,12 @@ let timers = [];
 function clearTimers() { timers.forEach(clearTimeout); timers = []; }
 
 function stopAllAudio() {
+  if (track.audioRaf) { cancelAnimationFrame(track.audioRaf); track.audioRaf = 0; }
+  track.audio = null;
   Object.keys(pool).forEach(function (k) {
     const a = pool[k]; if (!a) return;
     a.__keep = false;
-    try { a.pause(); a.currentTime = 0; } catch (e) {}
+    try { a.pause(); a.currentTime = 0; a.volume = AUDIO[k].vol; } catch (e) {}
   });
 }
 
@@ -696,6 +726,7 @@ function playClip(key, cutName, dueMs) {
   const a = pool[key];
   const rec = { cut: cutName, key: key, dueMs: dueMs, atMs: Math.round(performance.now() - state.cutStart), played: false };
   state.cues.push(rec);
+  if (track.state === 'hidden') return false;   /* QR 추적 숨김 상태면 소리 내지 않음 */
   if (!state.soundOn || !a) return false;
   try {
     a.__keep = true;
@@ -711,6 +742,7 @@ function playClip(key, cutName, dueMs) {
 
 /* ---------- subtitle / toast ---------- */
 function showSubtitle(voice) {
+  if (track.state === 'hidden') return;   /* QR 추적 숨김 상태면 자막을 띄우지 않음 */
   subKind.textContent = voice.kind;
   subText.textContent = voice.text;
   subEl.classList.remove('hostile', 'loyal');
@@ -857,6 +889,10 @@ function cycleRoom() {
 let camStream = null;
 
 function stopCamera() {
+  /* QR 추적 종료 + 추적으로 숨겨졌던 캐릭터 복귀 (카메라 OFF → 데모 룸은 그대로 유지) */
+  const wasTrackHidden = track.state === 'hidden';
+  stopTrackLoop();
+  if (wasTrackHidden) trackFadeAudioIn();
   if (camStream) { try { camStream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
   camStream = null;
   state.cameraOn = false;
@@ -904,6 +940,7 @@ function toggleCamera() {
         btnCam.classList.add('on');
         btnCam.setAttribute('aria-pressed', 'true');
         toast('📷 카메라 ON — 실제 배경 위에 AR 합성', 1800);
+        if (!qr.open && state.summoned) startTrackLoop();   /* 소환 후 카메라 ON → QR 추적 스캔 시작 */
       })
       .catch(function () {
         state.cameraOn = false;
@@ -1000,6 +1037,7 @@ function qrSyncBtn() {
   qrIdle.hidden = qr.scanning;
 }
 function openQrGate() {
+  stopTrackLoop();                 /* 게이트 스캔 동안은 추적 스캔을 멈춤 */
   qr.open = true; qr.opens++;
   qrGate.classList.add('show');
   qrGate.setAttribute('aria-hidden', 'false');
@@ -1014,6 +1052,9 @@ function closeQrGate() {
   qrGate.classList.remove('show');
   qrGate.setAttribute('aria-hidden', 'true');
   app.setAttribute('data-qr', 'closed');
+  state.summoned = true;
+  /* 소환 후: 카메라가 켜져 있고 🎯 QR 추적 모드면 추적 스캔 시작 */
+  if (state.qrMode === 'track' && camStream && state.cameraOn) startTrackLoop();
 }
 function ensureCamera() {
   if (camStream) return Promise.resolve(true);
@@ -1062,40 +1103,75 @@ function qrTick() {
   qr.busy = true;
   Promise.resolve().then(qrScanOnce).catch(function () {}).then(function () { qr.busy = false; });
 }
-async function qrScanOnce() {
+/* ---------- 프레임 디코드 공통 (게이트 스캔 / QR 추적 스캔 공용) ----------
+   반환: { raw, engine, nx, ny } 또는 null — nx·ny는 QR 중심의 화면 비율(0..1) */
+async function qrDecodeFrame() {
+  if (!camStream || camEl.readyState < 2 || !camEl.videoWidth) return null;
   qrPrepareDetector();
-  if (!qr.scanning) return;
+  if (qr.open) qrDrawPreview();
   /* 1) 네이티브 BarcodeDetector 우선 (Android Chrome 고속) */
   if (qr.detector && !qr.bdBroken) {
     try {
       const codes = await qr.detector.detect(camEl);
       if (codes && codes.length) {
-        const raw = String(codes[0].rawValue || '').trim();
-        if (raw) { qr.bdMisses = 0; qrDrawPreview(); await handleQrText(raw, 'barcode-detector'); return; }
+        const c = codes[0];
+        const raw = String(c.rawValue || '').trim();
+        if (raw) {
+          qr.bdMisses = 0;
+          let nx = 0.5, ny = 0.5;
+          try {
+            const vw = camEl.videoWidth || 1, vh = camEl.videoHeight || 1;
+            if (c.boundingBox && c.boundingBox.width) {
+              nx = (c.boundingBox.x + c.boundingBox.width / 2) / vw;
+              ny = (c.boundingBox.y + c.boundingBox.height / 2) / vh;
+            } else if (c.cornerPoints && c.cornerPoints.length) {
+              let sx = 0, sy = 0;
+              for (let i = 0; i < c.cornerPoints.length; i++) { sx += c.cornerPoints[i].x; sy += c.cornerPoints[i].y; }
+              nx = (sx / c.cornerPoints.length) / vw; ny = (sy / c.cornerPoints.length) / vh;
+            }
+          } catch (e) {}
+          return { raw: raw, engine: 'barcode-detector', nx: nx, ny: ny };
+        }
       }
       qr.bdMisses++;
-      if (qr.bdMisses < 2) { qrDrawPreview(); return; }   /* 2프레임 연속 미검출 → jsQR도 시도 */
-    } catch (e) { qr.bdBroken = true; }                    /* 실패 시 jsQR 폴백 고정 */
+      if (qr.bdMisses < 2) return null;   /* 2프레임 연속 미검출 → jsQR도 시도 */
+    } catch (e) { qr.bdBroken = true; }    /* 실패 시 jsQR 폴백 고정 */
   }
   /* 2) jsQR 캔버스 프레임 디코드 (iOS Safari 등 폴백) */
-  qrDrawPreview();
-  if (typeof window.jsQR !== 'function') {
-    qrSetStatus('⚠ QR 인식 엔진(jsQR)을 불러오지 못했어요 — 🧪 QR 없이 바로 소환을 눌러 주세요', 'warn');
-    return;
-  }
+  if (typeof window.jsQR !== 'function') { qr.noEngine = true; return null; }
+  qr.noEngine = false;
   const vw = camEl.videoWidth, vh = camEl.videoHeight;
   const sc = Math.min(1, 800 / vw);
   const w = Math.max(1, Math.round(vw * sc)), h = Math.max(1, Math.round(vh * sc));
   if (qrWork.width !== w) qrWork.width = w;
   if (qrWork.height !== h) qrWork.height = h;
-  try { qrWorkCtx.drawImage(camEl, 0, 0, w, h); } catch (e) { return; }
+  try { qrWorkCtx.drawImage(camEl, 0, 0, w, h); } catch (e) { return null; }
   let img;
-  try { img = qrWorkCtx.getImageData(0, 0, w, h); } catch (e) { return; }
+  try { img = qrWorkCtx.getImageData(0, 0, w, h); } catch (e) { return null; }
   qr.frames++;
   const inv = (qr.frames % 5 === 4) ? 'attemptBoth' : 'dontInvert';
   let res = null;
   try { res = window.jsQR(img.data, w, h, { inversionAttempts: inv }); } catch (e) { res = null; }
-  if (res && res.data) await handleQrText(String(res.data).trim(), 'jsQR');
+  if (res && res.data) {
+    let nx = 0.5, ny = 0.5;
+    try {
+      const loc = res.location;
+      if (loc && loc.topLeftCorner && loc.topRightCorner && loc.bottomRightCorner && loc.bottomLeftCorner) {
+        const cx = (loc.topLeftCorner.x + loc.topRightCorner.x + loc.bottomRightCorner.x + loc.bottomLeftCorner.x) / 4;
+        const cy = (loc.topLeftCorner.y + loc.topRightCorner.y + loc.bottomRightCorner.y + loc.bottomLeftCorner.y) / 4;
+        nx = cx / w; ny = cy / h;
+      }
+    } catch (e) {}
+    return { raw: String(res.data).trim(), engine: 'jsQR', nx: nx, ny: ny };
+  }
+  return null;
+}
+async function qrScanOnce() {
+  if (!qr.scanning) return;
+  const r = await qrDecodeFrame();
+  if (!qr.scanning) return;
+  if (r && r.raw) { await handleQrText(r.raw, r.engine); return; }
+  if (qr.noEngine) qrSetStatus('⚠ QR 인식 엔진(jsQR)을 불러오지 못했어요 — 🧪 QR 없이 바로 소환을 눌러 주세요', 'warn');
 }
 
 /* ---------- 페이로드 판별 (qr_payloads.json 규격) ---------- */
@@ -1239,6 +1315,248 @@ btnQrRescan.addEventListener('click', function () {
   openQrGate();
 });
 
+/* =====================================================================
+   🎯 QR 추적 모드 (기본값) — 소환 후에도 약 125ms 간격으로 QR을 계속 스캔
+   - QR이 보이는 동안: 캐릭터 정상 표시 + QR 중심(X/Y 비율)을 살짝 따라오기(lerp + clamp)
+   - QR이 벗어나면: 즉시 1.0초 유예 카운트다운('QR 이탈 · 1.0s') → 경과 시 어둠 속 페이드아웃 + 오디오 페이드다운
+   - QR이 다시 보이면: 즉시 페이드인 재등장(직전 컷 상태 유지, 멈춘 오디오는 이어서 페이드인)
+   - 📌 화면 고정 모드: 한 번 찍으면 QR을 떼도 계속 자유 전투
+   - 카메라 OFF(내 방 데모 등): 카메라가 없으므로 소환 후 그대로 유지
+   ===================================================================== */
+const QR_TRACK = { intervalMs: 125, graceMs: 1000, maxDx: 26, maxDy: 20, lerp: 0.14 };
+const QR_MODES = {
+  track: { label: '🎯 QR 추적' },
+  fixed: { label: '📌 화면 고정' }
+};
+const track = {
+  active: false, timer: 0, busy: false, raf: 0,
+  state: 'off',                 /* off | visible | grace | hidden */
+  lostAt: 0, lastSeenAt: 0, hiddenAt: 0, showAt: 0,
+  nx: 0.5, ny: 0.5, tx: 0, ty: 0, dx: 0, dy: 0,
+  appliedDx: null, appliedDy: null,
+  badgeText: '', audio: null, audioRaf: 0,
+  scans: 0, seen: 0, misses: 0, hides: 0, shows: 0
+};
+
+function qrTrackIsKnight(raw) {
+  const t = String(raw || '').trim();
+  if (t === KNIGHT_PAYLOAD) return true;
+  if (t.indexOf('shadowar://spawn?') === 0) {
+    const p = qrParseQuery(t.slice(17));
+    return p.v === '1' && p.m === 'knight';
+  }
+  return false;
+}
+function trackSetBadge(text, hiddenState) {
+  if (!text) {
+    if (qrTrackBadge.textContent) qrTrackBadge.textContent = '';
+    if (!qrTrackBadge.hidden) qrTrackBadge.hidden = true;
+    track.badgeText = '';
+    return;
+  }
+  if (qrTrackBadge.textContent !== text) qrTrackBadge.textContent = text;
+  if (qrTrackBadge.hidden) qrTrackBadge.hidden = false;
+  qrTrackBadge.classList.toggle('hidden-state', !!hiddenState);
+  track.badgeText = text;
+}
+function trackApplyPos(force) {
+  const dx = +track.dx.toFixed(1), dy = +track.dy.toFixed(1);
+  if (!force && dx === track.appliedDx && dy === track.appliedDy) return;
+  app.style.setProperty('--qrdx', dx + 'px');
+  app.style.setProperty('--qrdy', dy + 'px');
+  track.appliedDx = dx; track.appliedDy = dy;
+}
+function trackSetState(s) {
+  track.state = s;
+  app.setAttribute('data-qrtrack', s);
+  if (s === 'hidden') app.setAttribute('data-qrpres', 'out');
+  else if (s === 'visible') app.setAttribute('data-qrpres', 'in');
+  else if (s === 'grace') app.setAttribute('data-qrpres', 'grace');
+  else app.removeAttribute('data-qrpres');
+}
+
+/* QR 이탈 1.0초 경과 → 어둠 속으로 페이드아웃 + 오디오 페이드다운 */
+function trackHideCharacter() {
+  if (track.state === 'hidden') return;
+  track.tx = 0; track.ty = 0;
+  track.hiddenAt = performance.now();
+  trackSetState('hidden');
+  hideSubtitle();
+  trackFadeAudioOut();
+  trackSetBadge('QR 이탈 — QR을 다시 비춰 주세요', true);
+  track.hides++;
+  try { window.dispatchEvent(new CustomEvent('shadowar:qr-hide')); } catch (e) {}
+}
+/* 숨김 → 재등장 연출 (오디오 이어 재생 + 토스트 + 이벤트) */
+function trackReappearFx() {
+  track.showAt = performance.now();
+  trackFadeAudioIn();
+  track.shows++;
+  toast('🎯 QR 재인식 — 근위 기사 재등장', 1700);
+  try { window.dispatchEvent(new CustomEvent('shadowar:qr-reappear')); } catch (e) {}
+}
+function trackFadeAudioOut() {
+  const clips = [];
+  Object.keys(pool).forEach(function (k) {
+    const a = pool[k];
+    if (a && !a.paused && !a.ended && a.__keep) clips.push({ key: k, a: a, t: a.currentTime, from: a.volume });
+  });
+  track.audio = { cut: state.cut, clips: clips };
+  if (track.audioRaf) { cancelAnimationFrame(track.audioRaf); track.audioRaf = 0; }
+  if (!clips.length) return;
+  const t0 = performance.now(), dur = 360;
+  (function step() {
+    const p = Math.min(1, (performance.now() - t0) / dur);
+    clips.forEach(function (c) { try { c.a.volume = Math.max(0, c.from * (1 - p)); } catch (e) {} });
+    if (p < 1) { track.audioRaf = requestAnimationFrame(step); return; }
+    track.audioRaf = 0;
+    clips.forEach(function (c) {
+      try { c.t = c.a.currentTime; c.a.pause(); c.a.volume = AUDIO[c.key].vol; } catch (e) {}
+    });
+  })();
+}
+function trackFadeAudioIn() {
+  if (track.audioRaf) { cancelAnimationFrame(track.audioRaf); track.audioRaf = 0; }
+  const rec = track.audio; track.audio = null;
+  if (!rec || rec.cut !== state.cut || state.ended || !state.soundOn) return;
+  const clips = rec.clips.filter(function (c) { const a = pool[c.key]; return a && !a.ended; });
+  if (!clips.length) return;
+  clips.forEach(function (c) {
+    const a = pool[c.key];
+    try {
+      a.__keep = true;
+      a.currentTime = Math.max(0, Math.min(c.t, (a.duration || c.t) - 0.02));
+      a.volume = 0;
+      const p = a.play(); if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  });
+  const t0 = performance.now(), dur = 300;
+  (function step() {
+    const p = Math.min(1, (performance.now() - t0) / dur);
+    clips.forEach(function (c) {
+      const a = pool[c.key]; if (!a) return;
+      try { a.volume = Math.min(AUDIO[c.key].vol, AUDIO[c.key].vol * p); } catch (e) {}
+    });
+    if (p < 1) track.audioRaf = requestAnimationFrame(step); else track.audioRaf = 0;
+  })();
+}
+
+function startTrackLoop() {
+  if (track.active) return;
+  if (state.qrMode !== 'track' || !state.summoned || qr.open) return;
+  if (!camStream || !state.cameraOn) return;   /* 카메라 없는 데모 룸은 추적하지 않음 */
+  track.active = true;
+  track.busy = false; track.misses = 0; track.lostAt = 0;
+  track.tx = 0; track.ty = 0; track.dx = 0; track.dy = 0;
+  trackApplyPos(true);
+  trackSetState('visible');
+  trackSetBadge('');
+  trackRafLoop();
+  trackTick();
+}
+function stopTrackLoop() {
+  track.active = false;
+  if (track.timer) { clearTimeout(track.timer); track.timer = 0; }
+  if (track.raf) { cancelAnimationFrame(track.raf); track.raf = 0; }
+  if (track.audioRaf) { cancelAnimationFrame(track.audioRaf); track.audioRaf = 0; }
+  track.tx = 0; track.ty = 0; track.dx = 0; track.dy = 0;
+  trackApplyPos(true);
+  track.lostAt = 0;
+  trackSetBadge('');
+  trackSetState('off');
+}
+function trackTick() {
+  if (!track.active) return;
+  track.timer = setTimeout(trackTick, QR_TRACK.intervalMs);
+  if (track.busy || !camStream || camEl.readyState < 2 || !camEl.videoWidth) return;
+  track.busy = true;
+  Promise.resolve().then(trackScanOnce).catch(function () {}).then(function () { track.busy = false; });
+}
+async function trackScanOnce() {
+  if (!track.active) return;
+  let r = null;
+  try { r = await qrDecodeFrame(); } catch (e) { r = null; }
+  if (!track.active) return;
+  track.scans++;
+  const now = performance.now();
+  if (r && r.raw && qrTrackIsKnight(r.raw)) {
+    track.misses = 0; track.seen++; track.lastSeenAt = now;
+    track.nx = r.nx; track.ny = r.ny;
+    let ox = Math.max(-1, Math.min(1, (r.nx - 0.5) * 2));
+    let oy = Math.max(-1, Math.min(1, (r.ny - 0.5) * 2));
+    track.tx = Math.round(ox * QR_TRACK.maxDx * 10) / 10;
+    track.ty = Math.round(oy * QR_TRACK.maxDy * 10) / 10;
+    if (track.state !== 'visible') {
+      const wasHidden = track.state === 'hidden';
+      track.lostAt = 0;
+      trackSetState('visible');
+      trackSetBadge('');
+      if (wasHidden) trackReappearFx();
+    }
+  } else {
+    track.misses++;
+    track.tx = 0; track.ty = 0;
+    if (track.state === 'visible') {
+      track.lostAt = now;
+      trackSetState('grace');
+      trackSetBadge('QR 이탈 · 1.0s', false);
+    } else if (track.state === 'grace' && track.lostAt && now - track.lostAt >= QR_TRACK.graceMs) {
+      trackHideCharacter();
+    }
+  }
+}
+function trackRafLoop() {
+  if (!track.active) return;
+  track.raf = requestAnimationFrame(trackRafLoop);
+  /* QR 중심을 따라 살짝 이동 (lerp 평활화 + clamp) */
+  let dx = track.dx + (track.tx - track.dx) * QR_TRACK.lerp;
+  let dy = track.dy + (track.ty - track.dy) * QR_TRACK.lerp;
+  if (Math.abs(dx - track.tx) < 0.03) dx = track.tx;
+  if (Math.abs(dy - track.ty) < 0.03) dy = track.ty;
+  track.dx = Math.max(-QR_TRACK.maxDx, Math.min(QR_TRACK.maxDx, dx));
+  track.dy = Math.max(-QR_TRACK.maxDy, Math.min(QR_TRACK.maxDy, dy));
+  trackApplyPos(false);
+  /* 1.0초 유예 카운트다운 */
+  if (track.state === 'grace') {
+    const remain = Math.max(0, QR_TRACK.graceMs - (performance.now() - track.lostAt));
+    const label = 'QR 이탈 · ' + (remain / 1000).toFixed(1) + 's';
+    if (label !== track.badgeText) trackSetBadge(label, false);
+    if (remain <= 0) trackHideCharacter();
+  }
+}
+
+/* ---------- 모드 전환: 🎯 QR 추적(기본) ↔ 📌 화면 고정 ---------- */
+function setQrMode(mode, opts) {
+  opts = opts || {};
+  if (!QR_MODES[mode]) mode = 'track';
+  state.qrMode = mode;
+  app.setAttribute('data-qr-mode', mode);
+  btnQrTrack.textContent = QR_MODES[mode].label;
+  btnQrTrack.classList.toggle('on', mode === 'track');
+  btnQrTrack.classList.toggle('fixed', mode === 'fixed');
+  btnQrTrack.setAttribute('aria-pressed', mode === 'track' ? 'true' : 'false');
+  btnQrTrack.title = mode === 'track'
+    ? '🎯 QR 추적: QR이 1초 사라지면 캐릭터가 어둠 속으로 숨음 (탭 → 📌 화면 고정)'
+    : '📌 화면 고정: QR을 떼어도 캐릭터 유지 (탭 → 🎯 QR 추적)';
+  if (mode === 'fixed') {
+    const wasHidden = track.state === 'hidden';
+    stopTrackLoop();
+    if (wasHidden) trackReappearFx();
+  } else if (!opts.silent) {
+    if (state.summoned && !qr.open && camStream && state.cameraOn) startTrackLoop();
+  }
+  if (!opts.toastOff) {
+    toast(mode === 'track' ? '🎯 QR 추적 모드 — QR이 벗어나면 1초 뒤 어둠 속으로 숨어요' : '📌 화면 고정 모드 — QR을 떼어도 자유 전투', 2200);
+  }
+}
+function cycleQrMode() {
+  setQrMode(state.qrMode === 'track' ? 'fixed' : 'track');
+}
+btnQrTrack.addEventListener('click', function () {
+  unlockAudio();
+  cycleQrMode();
+});
+
 /* ---------- 사운드 ---------- */
 function toggleSound() {
   state.soundOn = !state.soundOn;
@@ -1365,6 +1683,7 @@ window.addEventListener('keydown', function (e) {
   else if (k === 'b') cycleBlend();
   else if (k === 'r') cycleRoom();
   else if (k === 'm') toggleSound();
+  else if (k === 't') cycleQrMode();
   else if (k === 'q') { if (qr.open) closeQrGate(); else openQrGate(); }
 });
 
@@ -1380,6 +1699,7 @@ Object.keys(VIDEOS).forEach(function (id) {
 if (ALPHA_BACKEND === 'packed') requestAnimationFrame(packedLoop);
 
 setBlend('opaque');
+setQrMode('track', { silent: true, toastOff: true });
 state.room = 'dark';
 app.setAttribute('data-bg', 'dark');
 btnRoom.textContent = ROOMS.dark.label;
@@ -1402,6 +1722,8 @@ function snapshot() {
     cutTitle: cut ? cut.title : 'STANDBY',
     blend: state.blend,
     blendLabel: BLENDS[state.blend].label,
+    qrMode: state.qrMode,
+    summoned: state.summoned,
     room: state.room,
     bg: app.getAttribute('data-bg'),
     cameraOn: state.cameraOn,
@@ -1435,6 +1757,19 @@ function snapshot() {
       status: qrStatus.textContent, lastRaw: qr.lastRaw,
       boltOn: boltFlash.classList.contains('on'),
       summon: state.qr, opens: qr.opens
+    },
+    track: {
+      active: track.active, state: track.state,
+      lostAt: Math.round(track.lostAt), hiddenAt: Math.round(track.hiddenAt), showAt: Math.round(track.showAt), lastSeenAt: Math.round(track.lastSeenAt),
+      graceRemainMs: track.state === 'grace' ? Math.round(Math.max(0, QR_TRACK.graceMs - (performance.now() - track.lostAt))) : 0,
+      tx: track.tx, ty: track.ty, dx: +track.dx.toFixed(1), dy: +track.dy.toFixed(1),
+      nx: +track.nx.toFixed(3), ny: +track.ny.toFixed(3),
+      scans: track.scans, seen: track.seen, misses: track.misses, hides: track.hides, shows: track.shows,
+      badge: qrTrackBadge.hidden ? '' : qrTrackBadge.textContent,
+      qrpres: app.getAttribute('data-qrpres') || '',
+      intervalMs: QR_TRACK.intervalMs, graceMs: QR_TRACK.graceMs, maxDx: QR_TRACK.maxDx, maxDy: QR_TRACK.maxDy,
+      audio: track.audio ? { cut: track.audio.cut, clips: track.audio.clips.map(function (c) { return c.key; }) } : null,
+      audioReady: track.audio != null
     }
   };
 }
@@ -1452,6 +1787,8 @@ window.__cine = {
   resetTune: resetTune,
   hold: { begin: holdBegin, end: holdEnd, ms: HOLD_MS },
   qrGate: { open: openQrGate, close: closeQrGate, start: startQrLoop, stop: stopQrLoop, scanOnce: qrScanOnce, parse: parseShadowQr },
+  setQrMode: setQrMode, cycleQrMode: cycleQrMode,
+  track: { start: startTrackLoop, stop: stopTrackLoop, hide: trackHideCharacter },
   poolKeys: Object.keys(pool),
   audio: function () {
     const o = {};
